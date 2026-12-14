@@ -6,6 +6,15 @@
 		mines: 140
 	}
 
+	var LOADING_RESOURCES = [
+		'images/1.png', 'images/2.png', 'images/3.png', 'images/4.png',
+		'images/5.png', 'images/6.png', 'images/7.png', 'images/8.png',
+		'images/flag.jpg', 'images/mine.jpg', 'images/mine_right.jpg', 'images/mine_wrong.jpg',
+		'images/win.jpg', 'images/lose.jpg'
+	]
+
+	var MIN_LOAD_TIME = 600;
+
 	var game_arr = [];
 	var gameStatus = 0;
 	var w, h, mines, flags, space, isFirst, initStatus;
@@ -409,9 +418,59 @@
 
 	}
 
+	function boot() {
+		var loading = document.querySelector('#loading');
+		var bar = loading.querySelector('.loading-bar i');
+		var percent = loading.querySelector('.loading-percent');
+		var finished = false;
+		var t0 = Date.now();
+
+		function finish() {
+			if (finished) return;
+			finished = true;
+			var wait = Math.max(0, MIN_LOAD_TIME - (Date.now() - t0));
+			setTimeout(function() {
+				loading.classList.add('hide');
+				setTimeout(function() {
+					loading.style.display = 'none';
+				}, 500);
+				start();
+			}, wait);
+		}
+
+		function tick(ratio) {
+			var pct = Math.round(ratio * 100);
+			bar.style.width = pct + '%';
+			percent.innerHTML = pct + '%';
+		}
+
+		var total = LOADING_RESOURCES.length;
+		if (total === 0) {
+			finish();
+			return;
+		}
+
+		var loaded = 0;
+		LOADING_RESOURCES.forEach(function(src) {
+			var img = new Image();
+			var settle = function() {
+				loaded++;
+				tick(loaded / total);
+				if (loaded === total) finish();
+			};
+			img.onload = settle;
+			img.onerror = settle;
+			img.src = src;
+		});
+
+		loading.addEventListener('click', finish);
+		loading.addEventListener('touchstart', finish);
+	}
+
 	return {
-		start: start
+		start: start,
+		boot: boot
 	}
 }();
 
-mines.start();
+mines.boot();
