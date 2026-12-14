@@ -66,16 +66,17 @@ button:focus-visible,
 	padding: 4px;
 }
 #game {
-	display: inline-block;
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap, 3px);
 	min-width: max-content;
 }
 ul {
-	white-space: nowrap;
+	display: flex;
+	gap: var(--gap, 3px);
 }
 li {
 	border: 1px solid rgba(255, 255, 255, .28);
-	display: inline-block;
-	vertical-align: top;
 	width: var(--cell, 26px);
 	height: var(--cell, 26px);
 	list-style-type: none;

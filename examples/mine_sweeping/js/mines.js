@@ -69,12 +69,15 @@
 	/* 按列数与视口宽度自适应格子尺寸，窄屏贴合、宽盘保留横滑兜底 */
 	function fitCell() {
 		if(!game) return;
+		var gap = 3;
 		var avail = Math.max(240, window.innerWidth - 40);
 		var isMobile = avail <= 640;
 		var min = isMobile ? 18 : 24;
 		var max = isMobile ? 30 : 40;
-		var cell = Math.min(max, Math.max(min, Math.floor(avail / w)));
+		var cellAvail = avail - (w - 1) * gap;
+		var cell = Math.min(max, Math.max(min, Math.floor(cellAvail / w)));
 		game.style.setProperty('--cell', cell + 'px');
+		game.style.setProperty('--gap', gap + 'px');
 	}
 
 	function setConfig(_config) {
