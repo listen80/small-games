@@ -231,38 +231,41 @@
 		document.querySelector('#result').src = 'images/' + (win ? 'win.jpg' : 'lose.jpg');
 	}
 
-	function searchBlank(y, x, time) {
-		time = time || 33;
-		if(exist(y, x)) {
-			var el = game_arr[y][x];
-			if(!el.open && !el.flag) {
-				el.open = 1;
-				space--;
-				var num = el.num;
-				setEl(y, x, 'num' + num);
+	function searchBlank(y, x) {
+		if(!exist(y, x)) return false;
+		var start = game_arr[y][x];
+		if(start.open || start.flag) return false;
 
-				if(space === flags) {
-					gameStatus = 1;
-					setMsg(1);
-					return false;
-				}
-				if(num === 0) {
-					setTimeout(function(){
-						searchBlank(y + 1, x + 1, time);
-						searchBlank(y, x + 1, time);
-						searchBlank(y - 1, x + 1, time);
+		function openCell(ry, rx) {
+			var el = game_arr[ry][rx];
+			el.open = 1;
+			space--;
+			setEl(ry, rx, 'num' + el.num);
+			if(space === flags && gameStatus !== 1) {
+				gameStatus = 1;
+				setMsg(1);
+			}
+		}
 
-						searchBlank(y + 1, x - 1, time);
-						searchBlank(y, x - 1, time);
-						searchBlank(y - 1, x - 1, time);
+		var queue = [[y, x]];
+		openCell(y, x);
 
-						searchBlank(y - 1, x, time);
-						searchBlank(y + 1, x, time);
-					}, time);
+		while(queue.length) {
+			var cur = queue.shift();
+			var cy = cur[0], cx = cur[1];
+			if(game_arr[cy][cx].num !== 0) continue;
+
+			for(var dy = -1; dy <= 1; dy++) {
+				for(var dx = -1; dx <= 1; dx++) {
+					if(dy === 0 && dx === 0) continue;
+					var ny = cy + dy, nx = cx + dx;
+					if(!exist(ny, nx)) continue;
+					var n = game_arr[ny][nx];
+					if(n.open || n.flag) continue;
+					openCell(ny, nx);
+					if(n.num === 0) queue.push([ny, nx]);
 				}
 			}
-		} else {
-			return false;
 		}
 	}
 
