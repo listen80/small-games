@@ -137,35 +137,19 @@ export class TranspositionTable {
 }
 
 /**
- * 搜索入口：返回最佳走法。
- * @param {Array} board 棋盘二维数组
- * @param {1|-1} side 当前行动方
- * @param {number} depth 搜索深度
- * @param {{cache?:TranspositionTable|Map, onDepth?:Function}} [opts]
- * @returns {{from:[x,y], to:[x,y], value:number} | null}
+ * 根层搜索：在给定深度下遍历全部根着法，返回该层最佳着法。
+ * 置换表 / 杀手表 / 历史启发在各迭代层之间复用；pvMove 为上一层主变量，优先排序。
  */
-export function searchBest(board, side, depth, opts = {}) {
-  const proxy = new Board(board);
-  proxy.history = []; // 纯搜索用，不记录真实着法
-  const tracker = new EvalTracker(proxy.board);
-  const cache = opts.cache instanceof TranspositionTable || opts.cache instanceof Map
-    ? opts.cache : new TranspositionTable();
-  const killers = new Map(); // depth -> [from..., to...] 杀手着法
-  const history = {}; // 着法键 -> 历史分
-
-  let rootMoves = orderedMoves(proxy.board, side);
-  if (rootMoves.length === 0) return null;
-
-  // 置换表根主变量优先
-  const rootHit = cache.get(hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0));
-  const pv = rootHit?.pv || null;
-  rootMoves.sort((a, b) => moveOrderScore(b, depth, pv, null, history) - moveOrderScore(a, depth, pv, null, history));
+function searchRoot(proxy, side, depth, cache, killers, history, tracker, pvMove) {
+  let moves = orderedMoves(proxy.board, side);
+  if (moves.length === 0) return null;
+  moves.sort((a, b) => moveOrderScore(b, depth, pvMove, null, history) - moveOrderScore(a, depth, pvMove, null, history));
 
   let best = null;
   let alpha = -MATE;
   const beta = MATE;
 
-  for (const mv of rootMoves) {
+  for (const mv of moves) {
     const rec = proxy.move(...mv.from, ...mv.to);
     if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
     const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null, tracker);
@@ -174,6 +158,41 @@ export function searchBest(board, side, depth, opts = {}) {
     if (val > alpha) {
       alpha = val;
       best = { from: mv.from, to: mv.to, value: val };
+    }
+  }
+  return best;
+}
+
+/**
+ * 搜索入口：迭代加深，从深度 1 逐层走到 maxDepth。
+ *
+ * 浅层结果为深层提供主变量(PV)预热排序；置换表/杀手表/历史启发跨层复用。
+ * 任一层返回的最佳着法都会保留，便于后续接入时限/节点护栏后回退到已完成的最深层。
+ *
+ * @param {Array} board 棋盘二维数组
+ * @param {1|-1} side 当前行动方
+ * @param {number} maxDepth 搜索深度上限
+ * @param {{cache?:TranspositionTable|Map}} [opts]
+ * @returns {{from:[x,y], to:[x,y], value:number} | null}
+ */
+export function searchBest(board, side, maxDepth, opts = {}) {
+  const proxy = new Board(board);
+  proxy.history = []; // 纯搜索用，不记录真实着法
+  const tracker = new EvalTracker(proxy.board);
+  const cache = opts.cache instanceof TranspositionTable || opts.cache instanceof Map
+    ? opts.cache : new TranspositionTable();
+  const killers = new Map(); // depth -> [from..., to...] 杀手着法
+  const history = {}; // 着法键 -> 历史分
+
+  let best = null;
+  let pv = null; // 上一层主变量着法，供下一层优先排序
+  const top = Math.max(1, maxDepth | 0);
+
+  for (let d = 1; d <= top; d++) {
+    const layerBest = searchRoot(proxy, side, d, cache, killers, history, tracker, pv);
+    if (layerBest) {
+      best = layerBest;
+      pv = [...layerBest.from, ...layerBest.to];
     }
   }
   return best;
