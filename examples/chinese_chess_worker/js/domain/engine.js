@@ -13,7 +13,7 @@
 import { Board, ROWS, COLS } from "./board.js";
 import { PIECE_VALUE } from "./piece.js";
 import { legalMoves, isInCheck } from "./rules.js";
-import { evaluate, evaluateSide } from "./evaluate.js";
+import { evaluate, evaluateSide, EvalTracker, leafScore } from "./evaluate.js";
 
 const MATE = 100000;
 const DRAW = 0;
@@ -147,6 +147,7 @@ export class TranspositionTable {
 export function searchBest(board, side, depth, opts = {}) {
   const proxy = new Board(board);
   proxy.history = []; // 纯搜索用，不记录真实着法
+  const tracker = new EvalTracker(proxy.board);
   const cache = opts.cache instanceof TranspositionTable || opts.cache instanceof Map
     ? opts.cache : new TranspositionTable();
   const killers = new Map(); // depth -> [from..., to...] 杀手着法
@@ -165,9 +166,11 @@ export function searchBest(board, side, depth, opts = {}) {
   const beta = MATE;
 
   for (const mv of rootMoves) {
-    proxy.move(...mv.from, ...mv.to);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null);
-    proxy.undo();
+    const rec = proxy.move(...mv.from, ...mv.to);
+    if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
+    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null, tracker);
+    const last = proxy.undo();
+    if (last) tracker.onUndo(last, proxy.board);
     if (val > alpha) {
       alpha = val;
       best = { from: mv.from, to: mv.to, value: val };
@@ -180,12 +183,12 @@ export function searchBest(board, side, depth, opts = {}) {
  * Negamax + Alpha-Beta。返回值为当前行动方视角的评分（越大越优）。
  * 置换表按 bound flag 复用；杀手着法/历史启发改善走法顺序；重复局面判和；吃子延伸一层。
  */
-function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, pvMove) {
+function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, pvMove, tracker) {
   // 三次重复判和
   if (proxy.repetitionCount() >= 3) return DRAW;
 
   if (depth === 0) {
-    return quiescence(proxy, side, alpha, beta, cache, killers, history, ply);
+    return quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker);
   }
 
   const key = hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0);
@@ -207,9 +210,11 @@ function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, 
   let bestMove = null;
 
   for (const mv of moves) {
-    proxy.move(...mv.from, ...mv.to);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, ply + 1, null);
-    proxy.undo();
+    const rec = proxy.move(...mv.from, ...mv.to);
+    if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
+    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, ply + 1, null, tracker);
+    const last = proxy.undo();
+    if (last) tracker.onUndo(last, proxy.board);
     if (val > best) {
       best = val;
       bestMove = mv;
@@ -238,8 +243,8 @@ function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, 
 /**
  * 静止搜索：只展开吃子着法，直到无吃子或叶子，避免浅层截断造成的估值抖动。
  */
-function quiescence(proxy, side, alpha, beta, cache, killers, history, ply) {
-  const stand = side === 1 ? evaluate(proxy.board) : -evaluate(proxy.board);
+function quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker) {
+  const stand = side === 1 ? leafScore(proxy.board, tracker) : -leafScore(proxy.board, tracker);
   if (stand >= beta) return stand;
   if (stand > alpha) alpha = stand;
 
@@ -247,9 +252,11 @@ function quiescence(proxy, side, alpha, beta, cache, killers, history, ply) {
   captures.sort((a, b) => (PIECE_VALUE[b.captured.type] - PIECE_VALUE[a.captured.type]));
 
   for (const mv of captures) {
-    proxy.move(...mv.from, ...mv.to);
-    const val = -quiescence(proxy, -side, -beta, -alpha, cache, killers, history, ply + 1);
-    proxy.undo();
+    const rec = proxy.move(...mv.from, ...mv.to);
+    if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
+    const val = -quiescence(proxy, -side, -beta, -alpha, cache, killers, history, ply + 1, tracker);
+    const last = proxy.undo();
+    if (last) tracker.onUndo(last, proxy.board);
     if (val >= beta) return val;
     if (val > alpha) alpha = val;
   }
