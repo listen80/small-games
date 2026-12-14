@@ -90,8 +90,10 @@ export class GameController {
     ol.scrollTop = ol.scrollHeight;
   }
 
-  say(text) {
+  say(text, state = "") {
     this.els.msg.textContent = text;
+    this.els.msg.classList.toggle("thinking", state === "thinking");
+    this.els.msg.classList.toggle("over", state === "over");
   }
 
   /* ---------- 输入 ---------- */
@@ -164,7 +166,7 @@ export class GameController {
     this.refreshMoveList();
 
     if (this.checkTerminal()) return;
-    this.say("AI 思考中…");
+    this.say("AI 思考中…", "thinking");
     this.busy = true;
     this.ai.calculate(this.board.board, AI).then((best) => {
       this.busy = false;
@@ -205,7 +207,7 @@ export class GameController {
     this.over = true;
     this.busy = false;
     this.ai.cancel();
-    this.say(msg);
+    this.say(msg, "over");
   }
 
   /* ---------- 按钮 ---------- */

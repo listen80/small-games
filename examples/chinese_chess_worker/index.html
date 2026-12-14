@@ -10,14 +10,18 @@
 
 <body>
   <div id="wrap">
-    <div id="game">
+    <main id="game">
+      <header id="titleBar">
+        <h1>中国象棋</h1>
+        <span class="subtitle">红先 · 人机对弈</span>
+      </header>
       <div id="boardPanel">
         <div id="container">
           <div id="lines"></div>
           <div id="hints"></div>
           <div id="mans"></div>
         </div>
-        <div id="msg">红方先行</div>
+        <div id="msg" role="status">红方先行</div>
       </div>
       <aside id="sidePanel">
         <ol id="moves"></ol>
@@ -28,7 +32,7 @@
           <button class="btn" id="restart">重开</button>
         </div>
       </aside>
-    </div>
+    </main>
   </div>
   <script type="module" src="js/main.js"></script>
 </body>

@@ -340,6 +340,15 @@ tank_battle/
 - **JS**：新增 `levelConfig`、`mineBounds/validateLevel`、`bindLevel()`（预设高亮、步进 clamp、密度提示、开局传参 `start(levelConfig)`）；Loading 完成后由直接 `start()` 改为先 `bindLevel()` 弹出难度面板；游戏内 `#start` 重开沿用当前配置。
 - **实测**：三档预设开局分别 81 / 256 / 480 格、剩 10 / 40 / 90 雷；步进 clamp 边界——雷数上限 89（256 格 ×35%）、下限 12（144 格 ×8%），宽 9~40 均卡住；翻开数字、右键插旗（剩雷 40→39）回归正常；重开沿用当前配置；控制台无 error；`node --check` 通过。
 
+### mine_sweeping 界面美化（motion-ref-skill 动效方案）（2026-12-14）
+- **选型**：GitHub 检索界面美化类 Agent Skill 列 5 个候选供选择，选定 `joepUI/motion-ref-skill`（纯 CSS/JS、框架无关的动效参考库），克隆到 `C:\Users\Administrator\Doubao\skills\motion-ref-skill`；按其 SKILL.md 原则落地：动效 200~500ms、有目的、一致性、必须含 `prefers-reduced-motion` 降级。
+- **氛围背景**：body 与 `#loading`/`#level` 遮罩统一藏青流动渐变（`gradientFlow` 6s），`body::before` 叠加光线扫过层（`sweep` 3.5s）；整体压深底色，让棋盘格子从深色底浮起。
+- **按钮反馈**：主按钮 / 预设 / 步进 / 开始按钮统一 hover 发光、按压 `scale(.96)`（步进 `.94`）、100ms 过渡；禁用态保留置灰。
+- **入场动效**：Level 面板与 Loading 卡片 `scaleIn` 280ms；棋盘格子按 `(行+列)×4ms` 序列入场（`cellIn` 250ms，延迟走 CSS 变量 `--d`，JS `createDom` 写入）。
+- **格子质感**：未翻开格亮蓝紫渐变 + 内高光 + 投影 + 浅描边；已翻开 / 插旗 / 雷格扁平去阴影，不响应悬浮提亮。
+- **无障碍**：文末 `@media (prefers-reduced-motion: reduce)` 将动画与过渡时长压到 0.01ms、动画只跑一遍。
+- **实测**：面板 / Loading / 棋盘 / 翻开态逐帧截图核对，背景与格子对比清晰；81 格 stagger 延迟生效；点开数字格白底扁平正常；控制台无 error；`node --check` 通过。
+
 ### chinese_chess_worker 重构：ES Module 分层 + DOM 交互 + 移动端 + AI 优化（2026-12-14）
 - **定位**：明确不接自研 Canvas 引擎，独立 DOM 实现；清理旧 `js/Chess`、`js/GUI`、`index.js`、534 行 `cache.js` 开局缓存与手写 Worker。
 - **分层**：
@@ -369,3 +378,11 @@ tank_battle/
 
 
 
+
+### chinese_chess_worker 界面视觉与动效优化（2026-12-14）
+- **配色质感**：暖棕渐变底（金/红光晕）+ 木纹棋盘 + 径向渐变瓷感圆牌；金色选中描边；木棕按钮；侧栏米色卡片。
+- **结构拆分**：棋子拆外层 .piece（定位 translate）与内层 .piece-inner（牌面/选中 scale），解决旧版选中 transform 覆盖定位 transform；落点提示同样外层定位、内层 hintPulse 呼吸脉冲。
+- **入场与反馈**：标题/棋盘/侧栏 adeUp 依次入场，棋子 pieceIn 缩放入场；按钮 hover 提亮、:active 按压缩放；消息条新增 	hinking/over 状态类（思考中金、终局加粗）。
+- **无障碍**：prefers-reduced-motion 下动画/过渡瞬时；消息条 ole="status"；窄屏断点保留。
+- **复核**：全量 
+ode --check 通过；HTML id/CSS 类/JS 键名一致性校验通过；depth2 24 步自对弈无非法着法、无死循环。README 补「视觉与动效」小节。
