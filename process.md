@@ -437,3 +437,9 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **原理**：迭代加深每层是可独立回退的完整结果。共享预算对象统计节点数与截止时间，negamax/静止搜索在入口与走法循环内复查，超限抛 `SearchAbort`；根层捕获后丢弃未完成层，保留上一层 best；若预算过紧连第一层都未完成，兜底首个合法根着法。
 - **实现**：`makeBudget`/`checkBudget`；`searchBest` 透传 `timeMs`/`nodeLimit`；中止路径在每一层 try/catch 中先 `undo` 落子并 `tracker.onUndo` 回滚增量估值，再向上抛，保证代理棋盘与跟踪器不被污染。默认不限时不限节点，行为不变。
 - **复核**：`node --check` 通过；depth2 21 步、depth3 20 步自对弈零非法；`nodeLimit=200` 与 `timeMs=1` 均在毫秒级返回合法着法（1.7ms），无卡死、无空结果。
+
+### chinese_chess_worker 第八批：搜索卸载到独立 Worker（2026-12-14）
+- **原理**：浏览器 JS 单线程，深度 3 搜索耗时数百毫秒会阻塞主线程，期间点击/滚动/动画卡顿。把搜索引擎放到独立模块 Worker 后台线程，主线程只 postMessage 可结构化克隆的棋盘数组、接收回传着法并渲染；搜索期间 UI 线程保持响应。
+- **实现**：新增 `js/worker.js`（模块 Worker 入口，导入 `engine.searchBest`，回传 `{from,to,value}|null`）；`aiService.js` 构造接收 `worker`/`timeMs`，`_viaWorker` 注册一次性 error 监听，Worker 缺失或报错时回退主线程同步搜索（Promise 包一层 setTimeout 先让一帧刷新），新增 `dispose()` 终止 Worker；`gameController.js` 把 `worker`/`timeMs` 透传给 AIService；`main.js` 用 `new Worker(new URL("./worker.js", import.meta.url), {type:"module"})` 装配，构造失败回退 null，配置 `depth:3, timeMs:1500`。
+- **数据约定**：棋子为纯数据 `{key,type,side,name}`，无实例方法，结构化克隆安全；Worker 内 `new Board(board)` 重建代理棋盘。
+- **复核**：`node --check` 全量通过；主线程护栏回归 depth2/3 自对弈零非法、nodeLimit/timeMs 兜底合法；无头 Chrome（CDP）检测到独立 worker 目标拉起，红走 `車九进二` 后由 Worker 回 `炮3进5`，着法记录 2 条、消息回到「轮到红方」，无 JS 异常；唯一 404 为 favicon，已用内联 SVG 图标补位。
