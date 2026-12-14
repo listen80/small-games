@@ -1,15 +1,27 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh">
 
 <head>
   <meta charset="UTF-8">
   <title>Man Down</title>
   <meta name="renderer" content="webkit">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
     html,
     body {
       height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
@@ -18,16 +30,26 @@
       justify-content: center;
       margin: 0;
       background-color: #f5f5f5;
+      padding: var(--sat) 0 var(--sab) 0;
     }
 
     canvas {
       box-shadow: 7px 7px 7px 0 #bbb;
+      touch-action: none;
     }
   </style>
 </head>
 
 <body>
-  <script src="js/man.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "Engine": "/Engine/index.js",
+        "js/": "./js/"
+      }
+    }
+  </script>
+  <script type="module" src="./main.js"></script>
 </body>
 
 </html>

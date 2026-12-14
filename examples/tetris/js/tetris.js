@@ -1,9 +1,18 @@
 import { Box } from './box.js'
 import { BLOCK_TYPE, createRandomHSL } from './block.js'
 
+// 触屏能力探测（规避桌面 Chromium maxTouchPoints 误报）
+function detectTouch() {
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches
+  const fine = window.matchMedia && matchMedia('(pointer: fine)').matches
+  if (coarse) return true
+  if ('ontouchstart' in window && !fine) return true
+  return false
+}
+
 export class Tetris {
     constructor(config = {}) {
-        const { el = document.body, side = 35, space = 4, width = 10, height = 14, speed = 300 } = config
+        const { el = document.body, side = 35, space = 4, width = 10, height = 14, speed = 300, canvas: externalCanvas = null } = config
         this.side = side // 每个方块边长
         this.space = space
         const totalSide = side + space
@@ -15,55 +24,184 @@ export class Tetris {
         this.speed = speed // 方块下落移动速度
         this.ident = -1 // setInterval的标识
         this.over = false // 游戏是否结束
+        this.paused = false // 是否暂停（与结束区分）
         this.score = 0
 
-        const canvas = document.createElement('canvas')
+        this.isTouch = detectTouch()
+        if (config.touch === true) this.isTouch = true
+        else if (config.touch === false) this.isTouch = false
+
+        // 复用外部画布（引擎场景传入）；否则自建并挂到 el
+        const canvas = externalCanvas || document.createElement('canvas')
         canvas.width = totalSide * (width + 6) + space
-        canvas.height = totalSide * height + space
-        el.appendChild(canvas)
+        // 触屏时底部预留一行多的安全区放按键，避免遮挡主区方块
+        const padH = this.isTouch ? Math.round(totalSide * 1.6) : 0
+        canvas.height = totalSide * height + space + padH
+        if (!externalCanvas) {
+            // 纯离屏缓冲画布，不挂载 DOM；触摸由引擎场景在主画布上监听后转发
+            canvas.style.pointerEvents = "none"
+        }
+        this._externalCanvas = !!externalCanvas
         this.canvas = canvas
+        this._padH = padH
         this.paints = canvas.getContext('2d')
 
         this.initData()
+        this._bindKeyboard()
+        this._bindTouch()
+    }
+
+    /** 场景销毁：停掉定时器、解绑事件、摘除自建画布 */
+    destroy() {
+        clearInterval(this.ident)
+        this.ident = -1
+        document.removeEventListener('keydown', this._onKeydown)
+        document.removeEventListener('dblclick', this._onDblclick)
+        if (this._onTouchTap) this.canvas.removeEventListener('touchend', this._onTouchTap)
+        if (this._onTouchStart) this.canvas.removeEventListener('touchstart', this._onTouchStart)
+        if (this._onTouchMove) this.canvas.removeEventListener('touchmove', this._onTouchMove)
+        if (this._onTouchEnd) this.canvas.removeEventListener('touchend', this._onTouchEnd)
+        if (this._onTouchEnd) this.canvas.removeEventListener('touchcancel', this._onTouchEnd)
+        if (!this._externalCanvas && this.canvas.parentElement) {
+            this.canvas.parentElement.removeChild(this.canvas)
+        }
+    }
+
+    // ---- 动作方法：键盘与触屏按钮共用 ----
+    _locked() { return this.over || this.paused }
+    actionLeft()  { if (!this._locked()) this.calcBoxes([-1, 0]) }
+    actionRight() { if (!this._locked()) this.calcBoxes([1, 0]) }
+    actionDown()  { if (!this._locked()) this.calcBoxes([0, 1]) }
+    actionRotate() {
+        if (this._locked()) return
+        if (this.downBox.downBoxType === 4) return
+        this.calcBoxes(box => box.rotate(this.downBox[0]))
+    }
+    // 暂停 / 继续 / 重开
+    actionToggle() {
+        if (this.over) {
+            this.over = false
+            this.paused = false
+            this.initData()
+            this.gameStart()
+        } else if (this.paused) {
+            this.paused = false
+            this.gameStart()
+        } else {
+            this.pause()
+        }
+    }
+
+    _bindKeyboard() {
         const keydown = (e) => {
-            if (this.over)
-                return
             switch (e.keyCode) {
-                case 40: // 方向为下
-                    this.calcBoxes(box => box.move(0, 1))
-                    break
-                case 32: // 空格换方向
-                    if (this.downBox.downBoxType === 4) {
-                        break
-                    }
-                    this.calcBoxes(box => box.rotate(this.downBox[0]))
-                    break
-                case 37: // 方向为左
-                    this.calcBoxes([-1, 0])
-                    break
-                case 39: // 方向为右
-                    this.calcBoxes([1, 0])
-                    break
+                case 40: this.actionDown(); break       // 下
+                case 32: this.actionRotate(); break     // 空格 旋转
+                case 37: this.actionLeft(); break       // 左
+                case 39: this.actionRight(); break      // 右
+                case 13: this.actionToggle(); break     // 回车 暂停/重开
             }
             this.draw()
         }
+        document.addEventListener('keydown', keydown)
+        this._onKeydown = keydown
 
-        const dblclick = () => {
-            if (this.over) {
-                this.over = false
-                this.initData()
-                this.gameStart()
-            } else {
-                if (this.ident === -1) {
-                    this.gameStart()
-                } else {
-                    this.gameStop()
+        // 桌面双击：暂停 / 继续 / 重开
+        const dblclick = () => this.actionToggle()
+        document.addEventListener('dblclick', dblclick)
+        this._onDblclick = dblclick
+    }
+
+    _bindTouch() {
+        if (!this.isTouch) return
+
+        // 按钮几何（像素，相对画布）；排在底部预留安全区内
+        const btn = Math.max(44, this.side)
+        const margin = this.space
+        const btnH = btn
+        const padTop = this.canvas.height - (this._padH || 0)
+        const yBottom = padTop + ((this._padH || 0) - btnH) / 2
+        const buttons = [
+            { id: 'left',   x: margin,                 y: yBottom,          w: btn, h: btnH, label: '◀', act: () => this.actionLeft() },
+            { id: 'down',   x: margin + btn + margin,  y: yBottom,          w: btn, h: btnH, label: '▼', act: () => this.actionDown() },
+            { id: 'right',  x: margin + 2 * (btn + margin), y: yBottom,    w: btn, h: btnH, label: '▶', act: () => this.actionRight() },
+            { id: 'rotate', x: this.canvas.width - btn - margin, y: yBottom, w: btn, h: btnH, label: '⟳', act: () => this.actionRotate() },
+        ]
+        this._touchButtons = buttons
+        this._activeTouches = new Map() // 触点 id -> 按钮 id
+
+        this._hitButton = (x, y) => buttons.find(b =>
+            x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+
+        const toLocal = (clientX, clientY) => {
+            const rect = this.canvas.getBoundingClientRect()
+            return {
+                x: (clientX - rect.left) / rect.width * this.canvas.width,
+                y: (clientY - rect.top) / rect.height * this.canvas.height,
+            }
+        }
+
+        const start = (e) => {
+            e.preventDefault()
+            for (const t of e.changedTouches) {
+                const p = toLocal(t.clientX, t.clientY)
+                const b = this._hitButton(p.x, p.y)
+                if (b) {
+                    this._activeTouches.set(t.identifier, b.id)
+                    b.act()
+                    this.draw()
                 }
             }
         }
-        document.addEventListener('keydown', keydown)
-        document.addEventListener('dblclick', dblclick)
+        const move = (e) => {
+            e.preventDefault()
+            // 拖动到新按钮时切换归属；离开已有按钮不重复触发
+            for (const t of e.changedTouches) {
+                const prev = this._activeTouches.get(t.identifier)
+                if (!prev) continue
+                const p = toLocal(t.clientX, t.clientY)
+                const b = this._hitButton(p.x, p.y)
+                if (b && b.id !== prev) {
+                    this._activeTouches.set(t.identifier, b.id)
+                    b.act()
+                    this.draw()
+                }
+            }
+        }
+        const end = (e) => {
+            e.preventDefault()
+            for (const t of e.changedTouches) this._activeTouches.delete(t.identifier)
+        }
+
+        this.canvas.addEventListener('touchstart', start, { passive: false })
+        this.canvas.addEventListener('touchmove', move, { passive: false })
+        this.canvas.addEventListener('touchend', end)
+        this.canvas.addEventListener('touchcancel', end)
+        this._onTouchStart = start
+        this._onTouchMove = move
+        this._onTouchEnd = end
+
+        // 点按画布中部：暂停 / 继续 / 重开
+        const tap = (e) => {
+            const t = e.changedTouches[0]
+            const p = toLocal(t.clientX, t.clientY)
+            this.tapAt(p.x, p.y)
+        }
+        this.canvas.addEventListener('touchend', tap)
+        this._onTouchTap = tap
     }
+
+    /** 按离屏逻辑坐标触发一次点按（按钮优先，否则切换暂停/重开）；供外部场景转发触摸 */
+    tapAt(x, y) {
+        const b = this._hitButton?.(x, y)
+        if (b) {
+            b.act()
+        } else {
+            this.actionToggle()
+        }
+        this.draw()
+    }
+
     initData() {
         this.staticBox = []
         this.downBox = []
@@ -96,8 +234,32 @@ export class Tetris {
         this.showBox.forEach(box => {
             box.draw()
         })
-        this.drawScore(this.score, this.over ? "双击重开" : this.ident === -1 ? "暂停" : "")
+        this.drawScore(this.score, this.over ? "点按重开" : this.paused ? "点按继续" : "")
         this.paints.closePath()
+
+        if (this.isTouch && this._touchButtons) this._drawButtons()
+    }
+    _drawButtons() {
+        const ctx = this.paints
+        this._touchButtons.forEach(b => {
+            const active = this._activeTouches && [...this._activeTouches.values()].includes(b.id)
+            ctx.fillStyle = active ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.18)"
+            const r = 12
+            ctx.beginPath()
+            ctx.moveTo(b.x + r, b.y)
+            ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r)
+            ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r)
+            ctx.arcTo(b.x, b.y + b.h, b.x, b.y, r)
+            ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r)
+            ctx.closePath()
+            ctx.fill()
+
+            ctx.fillStyle = "#fff"
+            ctx.font = `bold ${this.side}px Arial`
+            ctx.textAlign = "center"
+            ctx.textBaseline = "middle"
+            ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2)
+        })
     }
     drawScore(score = 0, msg) {
 
@@ -117,10 +279,17 @@ export class Tetris {
             this.paints.fillText(msg, (this.width + 3) * this.totalSide, (this.height - 5) * this.totalSide);
         }
     }
+    pause() {
+        clearInterval(this.ident)
+        this.ident = -1
+        this.paused = true
+        this.draw()
+    }
     gameStop() {
         clearInterval(this.ident)
         this.ident = -1
         this.over = true
+        this.paused = false
         this.draw()
     }
     // 游戏开始

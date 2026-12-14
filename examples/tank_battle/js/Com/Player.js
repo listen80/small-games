@@ -1,5 +1,5 @@
 import { Tank } from "./Tank.js";
-import { Spirit } from "Engine";
+import { Node } from "Engine";
 
 export class Player extends Tank {
   constructor(name, x, y, img, cmdKeys) {
@@ -7,77 +7,62 @@ export class Player extends Tank {
     this.name = name;
     this.speed = 1;
     this.cmdKeys = cmdKeys;
+    this.keys = cmdKeys;
+    this.face = this.key = cmdKeys.up;
     this.isMy = true;
     this.canMove = true;
     this.canFire = true;
     this.tick = 0;
-    this.spirit = new Spirit({ w: 2, h: 2 }, img);
-    this.add(this.spirit);
   }
-  
-  onAppear($engine) {
-    // Controller keys are registered at a higher level
-  }
-  
+
   calcFire() {
-    if (!this.canFire) {
-      return;
-    }
-    
+    if (!this.canFire) return;
     const $engine = this.getEngine();
-    if ($engine.controller.has(' ')) {
+    if ($engine.controller.pressed(' ')) {
       const mapInstance = this.parent().parent();
       mapInstance.createFire(this);
     }
   }
-  
+
   calcMove() {
-    if (!this.canMove) {
-      return;
-    }
-    
+    if (!this.canMove) return;
+
     let dist = null;
     const $engine = this.getEngine();
-    
+
     if ($engine.controller.has('w')) {
       dist = this.move({ y: -this.speed });
-      this.tick = 3;
+      this.face = this.key = this.keys.up;
     } else if ($engine.controller.has('s')) {
       dist = this.move({ y: this.speed });
-      this.tick = 3;
+      this.face = this.key = this.keys.down;
     } else if ($engine.controller.has('a')) {
       dist = this.move({ x: -this.speed });
-      this.tick = 3;
+      this.face = this.key = this.keys.left;
     } else if ($engine.controller.has('d')) {
       dist = this.move({ x: this.speed });
-      this.tick = 3;
+      this.face = this.key = this.keys.right;
     }
 
-    if (dist) {
-      const collisions = this.parent().parent().calcCollisions(this, dist);
-      if (collisions.length) {
-        const hasZeroZ = collisions.some(item => item.rect().z === 0);
-        if (!hasZeroZ) {
-          this.rect(dist);
-        }
-        
-        collisions.forEach(item => {
-          if (item.rect().z === 0 && item.defense < 150) {
-            item.remove();
-          }
-        });
-      } else {
-        this.rect(dist);
-      }
+    if (!dist) return;
+
+    const mapInstance = this.parent().parent();
+    const blocked = mapInstance.calcCollisions(this, dist);
+    if (!blocked.length) {
+      this.rect(dist);
+      this.tick = 3;
     }
   }
-  
+
   step() {
-    if (!this.tick) {
-      this.calcMove();
-    } else {
-      this.tick--;
-    }
+    if (!this.tick) this.calcMove();
+    else this.tick--;
     this.calcFire();
+  }
+
+  draw(ctx) {
+    if (!this.visible || !this.img) return;
+    const bs = Node.boxSize;
+    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
   }
 }

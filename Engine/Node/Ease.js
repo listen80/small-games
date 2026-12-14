@@ -1,61 +1,32 @@
 export class Ease {
   /**
-   * 构造器
-   * @param {Object} data 初始化配置（可选）
-   * @param {number} data.duration 默认动画时长(ms)，默认 300
-   * @param {Function} data.timing 默认缓动函数，默认 Ease.linear
+   * @param {Object} data { duration, timing }
    */
   constructor(data = {}) {
     this.duration = data.duration ?? 300;
     this.timing = data.timing ?? Ease.linear;
+    this.finished = false;
+  }
+
+  static linear(t) { return t; }
+  static quadIn(t) { return t * t; }
+  static quadOut(t) { return t * (2 - t); }
+  static quadInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
+  static cubicIn(t) { return t * t * t; }
+  static cubicOut(t) { return 1 - Math.pow(1 - t, 3); }
+  static bounceOut(t) {
+    const n1 = 7.5625, d1 = 2.75;
+    if (t < 1 / d1) return n1 * t * t;
+    if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
+    if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
+    return n1 * (t -= 2.625 / d1) * t + 0.984375;
   }
 
   /**
-   * 线性缓动
-   * @param {number} t 当前时间 0~1
-   * @returns {number}
-   */
-  static linear(t) {
-    return t;
-  }
-
-  /**
-   * 二次方缓入
-   * @param {number} t 当前时间 0~1
-   * @returns {number}
-   */
-  static quadIn(t) {
-    return t * t;
-  }
-
-  /**
-   * 二次方缓出
-   * @param {number} t 当前时间 0~1
-   * @returns {number}
-   */
-  static quadOut(t) {
-    return t * (2 - t);
-  }
-
-  /**
-   * 二次方缓入缓出
-   * @param {number} t 当前时间 0~1
-   * @returns {number}
-   */
-  static quadInOut(t) {
-    return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
-  }
-
-  /**
-   * 创建一个缓动动画
+   * 创建补间
    * @param {Object} target 目标对象
-   * @param {Object} to 目标属性键值对
-   * @param {Object} opts 可选配置
-   * @param {number} opts.duration 动画时长(ms)
-   * @param {Function} opts.timing 缓动函数
-   * @param {Function} opts.onUpdate 每帧更新回调
-   * @param {Function} opts.onComplete 完成回调
-   * @returns {string} 动画 id，可用于手动停止
+   * @param {Object} to 目标属性键值
+   * @param {Object} opts { duration, timing, onUpdate, onComplete }
    */
   to(target, to, opts = {}) {
     this.opts = opts;
@@ -65,17 +36,13 @@ export class Ease {
     this.elapsed = 0;
     this.to = to;
     this.target = target;
-    // 记录初始值
-    for (const key in to) {
-      this.from[key] = target[key];
-    }
-    return this
+    this.finished = false;
+    for (const key in to) this.from[key] = target[key];
+    return this;
   }
 
   update(dt) {
-    if (this.elapsed / this.duration === 1) {
-      return
-    }
+    if (this.finished) return;
     this.elapsed += dt;
     let t = this.elapsed / this.duration;
     if (t >= 1) t = 1;
@@ -86,11 +53,10 @@ export class Ease {
       const end = this.to[key];
       this.target[key] = start + (end - start) * eased;
     }
-
     this.opts.onUpdate?.(this.target);
 
-    if (t < 1) {
-    } else {
+    if (t >= 1) {
+      this.finished = true;
       this.opts.onComplete?.(this.target);
     }
   }

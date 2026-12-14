@@ -2,6 +2,7 @@
   "name": "small-games",
   "version": "1.0.0",
   "main": "index.js",
+  "type": "module",
   "scripts": {
     "start": "http-server -c-1",
     "test": "echo \"Error: no test specified\" && exit 1"

@@ -1,11 +1,12 @@
 import { BOX_SIZE, BULLET_SIZE } from "Data/size.js";
-import { Spirit, Move } from "Engine";
+import { Spirit, Move, Node } from "Engine";
 
 export class Tank extends Move {
   constructor(x, y, img) {
-    super({ x: x, y: y, w: 2, h: 2 });
+    super({ x, y, w: 2, h: 2 });
+    this.img = img || null;
   }
-  
+
   openFire() {
     return true;
   }
@@ -13,9 +14,13 @@ export class Tank extends Move {
 
 export class Bullet extends Move {
   constructor(props) {
-    const TANK_SIZE = BOX_SIZE * 2;
-    super(props.x, props.y, BULLET_SIZE, BULLET_SIZE, props.img.bullet);
-    this.baseSpeed = props.baseSpeed * 4;
+    // 节点坐标统一为「格子」；车体占 2 格，子弹贴图尺寸按格子换算
+    const TANK_CELL = 2;
+    const bulletCell = BULLET_SIZE / BOX_SIZE;
+    super({ x: props.x, y: props.y, w: bulletCell, h: bulletCell });
+    this.img = props.img.bullet;
+    // 速度：每帧移动的格子数（沿用原版 baseSpeed*4 的相对倍率）
+    this.baseSpeed = (props.baseSpeed * 4) / BOX_SIZE;
     this.canBeDestoried = true;
     this.hasDestoryAbility = true;
     this.destoryProps = {
@@ -25,51 +30,70 @@ export class Bullet extends Move {
       size: 32,
     };
     this.isMy = props.isMy;
-    this.face = this.key = props.face;
-    this.keys = props.keys;
+    this.keys = props.keys || { left: 'a', right: 'd', up: 'w', down: 's' };
+    this.face = this.key = props.face || this.keys.up;
     this.ObstacleArray = [];
-    
-    const offset = TANK_SIZE - BULLET_SIZE;
+
+    // 炮口偏移（格子）：车体 2 格，子弹略居中/前置
+    const half = (TANK_CELL - bulletCell) / 2;
     switch (this.face) {
       case this.keys.left:
-        this.y += offset / 2;
+        this.x -= 1;
+        this.y += half;
         break;
       case this.keys.right:
-        this.x += offset;
-        this.y += offset / 2;
+        this.x += TANK_CELL;
+        this.y += half;
         break;
       case this.keys.up:
-        this.x += offset / 2;
+        this.y -= 1;
+        this.x += half;
         break;
       case this.keys.down:
-        this.x += offset / 2;
-        this.y += offset;
+        this.y += TANK_CELL;
+        this.x += half;
         break;
     }
   }
-  
-  step(i) {
-    this.move(i);
+
+  /** 沿朝向推进（格子/帧） */
+  move() {
+    switch (this.face) {
+      case this.keys.left: this.x -= this.baseSpeed; break;
+      case this.keys.right: this.x += this.baseSpeed; break;
+      case this.keys.up: this.y -= this.baseSpeed; break;
+      case this.keys.down: this.y += this.baseSpeed; break;
+    }
+  }
+
+  step() {
+    this.move();
+  }
+
+  draw(ctx) {
+    if (!this.visible || !this.img) return;
+    const bs = Node.boxSize;
+    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
   }
 }
 
 export class Boom extends Spirit {
   constructor(props) {
     const destoryProps = props.destoryProps;
+    const cell = destoryProps.size / BOX_SIZE;
     super({
-      x: props.x + (props.w - destoryProps.size) / 2,
-      y: props.y + (props.h - destoryProps.size) / 2,
-      w: destoryProps.size,
-      h: destoryProps.size,
-      src: destoryProps.img
-    });
+      x: props.x + (props.w - cell) / 2,
+      y: props.y + (props.h - cell) / 2,
+      w: cell,
+      h: cell,
+    }, destoryProps.img);
     this.tick = 0;
     this.frame = 0;
     this.frames = destoryProps.frames;
     this.interval = destoryProps.interval;
   }
-  
-  step(i) {
+
+  step() {
     this.tick++;
     if (this.tick % this.interval === 0) {
       this.frame++;
@@ -77,23 +101,23 @@ export class Boom extends Spirit {
         this.remove();
       }
     }
-    
-    const frameIndex = Math.min(this.frame, this.frames.length - 1);
-    this.drawFrame(this.frames[frameIndex]);
   }
-  
-  drawFrame(frameIndex) {
-    this.ctx.drawImage(
+
+  draw(ctx) {
+    if (!this.visible || !this.img) return;
+    const frameIndex = Math.min(this.frame, this.frames.length - 1);
+    const bs = Node.boxSize;
+    const fw = this.w * bs;
+    ctx.drawImage(
       this.img,
-      frameIndex * this.w,
+      this.frames[frameIndex] * fw,
       0,
-      this.w,
-      this.h,
-      this.x,
-      this.y,
-      this.w,
-      this.h
+      fw,
+      this.h * bs,
+      this.x * bs,
+      this.y * bs,
+      fw,
+      this.h * bs
     );
   }
 }
-

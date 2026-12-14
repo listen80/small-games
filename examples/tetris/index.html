@@ -1,13 +1,52 @@
 ﻿<!DOCTYPE html>
-<html>
+<html lang="zh">
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>俄罗斯方块</title>
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      background-color: #111;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--sat) 0 var(--sab) 0;
+    }
+
+    canvas {
+      touch-action: none;
+    }
+  </style>
 </head>
 
 <body>
-  <script type="module" src="index.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "Engine": "/Engine/index.js",
+        "js/": "./js/"
+      }
+    }
+  </script>
+  <script type="module" src="./main.js"></script>
 </body>
 
 </html>

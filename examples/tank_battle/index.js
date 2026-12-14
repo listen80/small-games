@@ -26,4 +26,4 @@ export default class Game extends Engine {
   }
 }
 
-console.log(new Game());
+new Game();

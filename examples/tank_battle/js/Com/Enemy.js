@@ -1,9 +1,10 @@
-import { Tank } from "./Tank.js";
-import { Bullet } from "./Tank.js";
+import { Tank, Bullet } from "./Tank.js";
+import { Node } from "Engine";
 
 export class Enemy extends Tank {
   constructor(x, y, imgs) {
     super(x, y, imgs.enemy);
+    this.imgs = imgs;
     this.keys = {
       left: "left",
       right: "right",
@@ -18,29 +19,26 @@ export class Enemy extends Tank {
     this.fire = false;
     this.cold = 0;
   }
-  
+
   changeDirection() {
     this.face = this.key = this.randomKeys[Math.floor(Math.random() * 4)];
   }
-  
-  step(i) {
+
+  step() {
     this.tick++;
-    
-    // Randomly change direction
+
+    // 随机变向
     if (this.tick % this.interval === 0) {
-      if (Math.random() > 0.5) {
-        this.changeDirection();
-      }
+      if (Math.random() > 0.5) this.changeDirection();
       this.fire = true;
-      this.interval = Math.floor(Math.random() * 30 + 30); // Reset interval
+      this.interval = Math.floor(Math.random() * 30 + 30);
     }
-    
-    // Fire logic
+
+    // 开火
     if (this.fire) {
       this.fire = false;
       if (!this.cold) {
-        this.cold = 30; // 1 second cooldown at 60fps
-        // Create bullet and play sound
+        this.cold = 30;
         const bullet = new Bullet({
           x: this.x,
           y: this.y,
@@ -48,22 +46,35 @@ export class Enemy extends Tank {
           keys: this.keys,
           baseSpeed: 1,
           isMy: false,
-          img: {
-            bullet: imgs.bullet,
-            blast: imgs.blast
-          }
+          img: { bullet: this.imgs.bullet, blast: this.imgs.blast },
         });
         this.parent().parent().bulletArray.add(bullet);
-        // $engine.audio.play('attack');
       }
     }
-    
-    // Cooldown reduction
-    if (this.cold > 0) {
-      this.cold--;
+
+    if (this.cold > 0) this.cold--;
+
+    this._tryMove();
+  }
+
+  /** 计算朝向下一步，命中障碍则原地换向 */
+  _tryMove() {
+    const dist = this.move({
+      x: this.face === this.keys.left ? -1 : this.face === this.keys.right ? 1 : 0,
+      y: this.face === this.keys.up ? -1 : this.face === this.keys.down ? 1 : 0,
+    });
+    const mapBlock = this.parent().parent();
+    const blocked = mapBlock.calcCollisions(this, dist);
+    if (blocked.length) {
+      this.changeDirection();
+    } else {
+      this.rect(dist);
     }
-    
-    // Move the enemy
-    this.move(i);
+  }
+
+  draw(ctx) {
+    if (!this.visible || !this.img) return;
+    const bs = Node.boxSize;
+    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
   }
 }
