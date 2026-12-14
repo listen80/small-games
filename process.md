@@ -345,3 +345,11 @@ tank_battle/
 - **实测**：32 子对齐交叉点；点选出落点提示；红走子后 AI 应招、记谱「車九进一 / 炮3进5」、吃子减到 31 子；悔棋撤两步回 32 子红方回合；重开复位；控制台无 error。Node 侧复核开局 34 步、depth2 连续 6 步对弈无异常、记谱/悔棋/重开正确。文档见 `examples/chinese_chess_worker/README.md`。
 - **待办**：置换表可升级主变量表（depth/flag 精确值边界值）；杀手着法/历史启发；开局库；搜索卸载到独立 Worker（接口已预留）。
 
+### chinese_chess_worker 第一批正确性优化（2026-12-14）
+- **置换表边界标记**：条目分 `FLAG_EXACT/LOWER/UPPER`，命中时仅在边界方向与当前 alpha/beta 一致才复用，避免把剪枝边界分当精确分；写入按 `best>=beta`(下界) / `best<=alphaOrig`(上界) / 否则精确值打标。
+- **搜索走法补送将过滤**：`orderedMoves` 原先只按兵种生成、未过滤送将，而 `Board.move` 依赖该过滤才放行；搜索内可能走出送将着法导致落地非法。补 `leavesKingInCheck` 试走判定，与 `board.js` 一致。Node 回归 depth2 30 步、depth3 20 步均无非法着法。
+- **胜负方判定**：`checkTerminal` 不再靠 `turn` 反推，显式按刚走完一方判红/黑胜；抽出 `_syncView(from,to)` 统一走子视图同步，`commitMove`/AI 应招/训练复用，删除 train 内恒 null 的死代码与重复手写同步分支。
+- **AI 回调取消令牌**：`AIService` 内部代次令牌递增使旧回调失效；悔棋/重开/终局调用 `cancel()`，在途搜索结果 resolve(null) 丢弃，避免旧 AI 着法污染新局面。
+- **待办（后排）**：置换表容量上限与主变量缓存；杀手着法/历史启发；增量估值；迭代加深+时限；吃子延伸；更丰富估值；真正 Worker 接线；难度选边；上一步标记/音效；循环判和；认输/谱导出。
+
+

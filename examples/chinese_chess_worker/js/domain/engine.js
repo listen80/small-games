@@ -14,9 +14,14 @@
 
 import { Board, ROWS, COLS } from "./board.js";
 import { PIECE_VALUE, psqValue } from "./piece.js";
-import { legalMoves } from "./rules.js";
+import { legalMoves, isInCheck } from "./rules.js";
 
 const MATE = 100000;
+
+// 置换表条目类型：精确值 / 下界（实际值 >= 缓存分）/ 上界（实际值 <= 缓存分）
+const FLAG_EXACT = 0;
+const FLAG_LOWER = 1;
+const FLAG_UPPER = 2;
 
 /** 简单确定性伪随机生成器，用于 Zobrist 键。 */
 function makeZobrist() {
@@ -74,7 +79,7 @@ function evaluate(board) {
   return score;
 }
 
-/** 生成一方走法并按吃子优先级排序（MVV-LVA）。 */
+/** 生成一方走法并按吃子优先级排序（MVV-LVA）；同样过滤送将走法。 */
 function orderedMoves(board, side) {
   const out = [];
   for (let y = 0; y < ROWS; y++) {
@@ -82,6 +87,7 @@ function orderedMoves(board, side) {
       const p = board[y][x];
       if (!p || p.side !== side) continue;
       for (const [tx, ty] of legalMoves(p.type, x, y, side, board)) {
+        if (leavesKingInCheck(x, y, tx, ty, side, board)) continue;
         const target = board[ty][tx];
         const score = target ? PIECE_VALUE[target.type] * 10 - PIECE_VALUE[p.type] : 0;
         out.push({ from: [x, y], to: [tx, ty], piece: p, score });
@@ -90,6 +96,18 @@ function orderedMoves(board, side) {
   }
   out.sort((a, b) => b.score - a.score);
   return out;
+}
+
+/** 试走后己方是否被将军（临时落子 → 判定 → 还原）。 */
+function leavesKingInCheck(fx, fy, tx, ty, side, board) {
+  const moved = board[fy][fx];
+  const captured = board[ty][tx];
+  board[fy][fx] = null;
+  board[ty][tx] = moved;
+  const check = isInCheck(side, board);
+  board[fy][fx] = moved;
+  board[ty][tx] = captured;
+  return check;
 }
 
 /**
@@ -110,7 +128,6 @@ export function searchBest(board, side, depth, opts = {}) {
   let best = null;
   let alpha = -MATE;
   const beta = MATE;
-  const sign = side === 1 ? 1 : -1; // 把视角统一到红方正分
 
   for (const mv of rootMoves) {
     const [fx, fy] = mv.from;
@@ -128,6 +145,7 @@ export function searchBest(board, side, depth, opts = {}) {
 
 /**
  * Negamax + Alpha-Beta。返回值为当前行动方视角的评分（越大越优）。
+ * 置换表按 bound flag 复用：仅当缓存为精确值，或边界方向与当前 alpha/beta 一致时才直接采用。
  */
 function negamax(proxy, side, depth, alpha, beta, cache) {
   if (depth === 0) {
@@ -137,11 +155,16 @@ function negamax(proxy, side, depth, alpha, beta, cache) {
 
   const key = hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0);
   const hit = cache.get(key);
-  if (hit && hit.depth >= depth) return hit.value;
+  if (hit && hit.depth >= depth) {
+    if (hit.flag === FLAG_EXACT) return hit.value;
+    if (hit.flag === FLAG_LOWER && hit.value >= beta) return hit.value;
+    if (hit.flag === FLAG_UPPER && hit.value <= alpha) return hit.value;
+  }
 
   const moves = orderedMoves(proxy.board, side);
   if (moves.length === 0) return -MATE + depth; // 被将死/困毙，越深越不利（拖延）
 
+  const alphaOrig = alpha;
   let best = -MATE;
   for (const mv of moves) {
     proxy.move(mv.from[0], mv.from[1], mv.to[0], mv.to[1]);
@@ -152,7 +175,11 @@ function negamax(proxy, side, depth, alpha, beta, cache) {
     if (alpha >= beta) break; // Beta 剪枝
   }
 
-  cache.set(key, { depth, value: best });
+  // 记录边界类型：被剪枝为下界（>= beta），未提升 alpha 为上界，否则精确值
+  let flag = FLAG_EXACT;
+  if (best >= beta) flag = FLAG_LOWER;
+  else if (best <= alphaOrig) flag = FLAG_UPPER;
+  cache.set(key, { depth, value: best, flag });
   return best;
 }
 

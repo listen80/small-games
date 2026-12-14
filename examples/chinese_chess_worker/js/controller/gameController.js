@@ -143,39 +143,8 @@ export class GameController {
 
   /* ---------- 走子 / AI ---------- */
 
-  commitMove(fx, fy, tx, ty) {
-    const result = this.board.move(fx, fy, tx, ty);
-    if (!result) return;
-
-    // 同步视图：移动 + 吃子移除
-    const movedView = this._viewAt(fx, fy);
-    const capturedView = this._viewAt(tx, ty);
-    capturedView?.remove();
-    this.pieceViews.delete(`${tx},${ty}`);
-    this.pieceViews.delete(`${fx},${fy}`);
-    movedView?.place(tx, ty);
-    if (movedView) this.pieceViews.set(`${tx},${ty}`, movedView);
-
-    this.clearSelection();
-    this.refreshMoveList();
-
-    if (this.checkTerminal("红方")) return;
-    this.say("AI 思考中…");
-    this.busy = true;
-    this.ai.calculate(this.board.board, AI).then((best) => {
-      this.busy = false;
-      if (!best) { this.finish("黑方无路可走，红方胜！"); return; }
-      const r = this.board.move(...best.from, ...best.to);
-      if (!r) return;
-      this.syncAfterAIMove(best.from, best.to);
-      this.clearSelection();
-      this.refreshMoveList();
-      if (this.checkTerminal("黑方")) return;
-      this.say("轮到红方");
-    });
-  }
-
-  syncAfterAIMove(from, to) {
+  /** 走子后同步视图：移动棋子、移除被吃子；from/to 为格子坐标。 */
+  _syncView(from, to) {
     const [fx, fy] = from, [tx, ty] = to;
     const movedView = this._viewAt(fx, fy);
     const capturedView = this._viewAt(tx, ty);
@@ -186,9 +155,36 @@ export class GameController {
     if (movedView) this.pieceViews.set(`${tx},${ty}`, movedView);
   }
 
-  /** 检查刚走完一方后，另一方是否终局；返回是否已结束。 */
-  checkTerminal(justMovedLabel) {
-    const next = -this.board.turn;
+  commitMove(fx, fy, tx, ty) {
+    const result = this.board.move(fx, fy, tx, ty);
+    if (!result) return;
+
+    this._syncView([fx, fy], [tx, ty]);
+    this.clearSelection();
+    this.refreshMoveList();
+
+    if (this.checkTerminal()) return;
+    this.say("AI 思考中…");
+    this.busy = true;
+    this.ai.calculate(this.board.board, AI).then((best) => {
+      this.busy = false;
+      if (!best) { this.finish("黑方无路可走，红方胜！"); return; }
+      const r = this.board.move(...best.from, ...best.to);
+      if (!r) return;
+      this._syncView(best.from, best.to);
+      this.clearSelection();
+      this.refreshMoveList();
+      if (this.checkTerminal()) return;
+      this.say("轮到红方");
+    });
+  }
+
+  /**
+   * 检查刚走完一方后，另一方是否终局；返回是否已结束。
+   * 胜方 = 刚走完的一方（this.board.turn 此刻为刚走完一方切换前的一方）。
+   */
+  checkTerminal() {
+    const next = -this.board.turn; // 待走方
     if (this.board.isTerminal(next)) {
       const winner = this.board.turn === 1 ? "红方" : "黑方";
       this.finish(this.board.inCheck(next) ? `${winner}将死对手，胜！` : `${winner}困毙对手，胜！`);
@@ -202,6 +198,8 @@ export class GameController {
 
   finish(msg) {
     this.over = true;
+    this.busy = false;
+    this.ai.cancel();
     this.say(msg);
   }
 
@@ -216,11 +214,13 @@ export class GameController {
 
   undo() {
     if (this.busy) return;
+    this.ai.cancel(); // 丢弃在途 AI 结果
     // 撤两步：AI 一步 + 玩家一步，回到玩家回合
     const a = this.board.undo();
     if (!a) return;
     if (this.board.turn === AI) this.board.undo();
     this.over = false;
+    this.busy = false;
     this.clearSelection();
     this.renderAll();
     this.refreshMoveList();
@@ -228,6 +228,7 @@ export class GameController {
   }
 
   restart() {
+    this.ai.cancel(); // 丢弃在途 AI 结果
     this.board.reset();
     this.over = false;
     this.busy = false;
@@ -253,23 +254,13 @@ export class GameController {
     this.over = false;
     const auto = () => {
       const side = this.board.turn;
-      const best = this.ai.ai ? null : null;
       this.ai.calculate(this.board.board, side).then((mv) => {
         if (!mv || this.board.history.length > maxSteps) { this.say("训练结束"); return; }
         const r = this.board.move(...mv.from, ...mv.to);
         if (!r) { this.say("训练结束"); return; }
-        if (side === AI) this.syncAfterAIMove(mv.from, mv.to);
-        else {
-          const v = this._viewAt(...mv.from);
-          const c = this._viewAt(...mv.to);
-          c?.remove();
-          this.pieceViews.delete(`${mv.to[0]},${mv.to[1]}`);
-          this.pieceViews.delete(`${mv.from[0]},${mv.from[1]}`);
-          v?.place(mv.to[0], mv.to[1]);
-          if (v) this.pieceViews.set(`${mv.to[0]},${mv.to[1]}`, v);
-        }
+        this._syncView(mv.from, mv.to);
         this.refreshMoveList();
-        if (this.checkTerminal(side)) return;
+        if (this.checkTerminal()) return;
         auto();
       });
     };
