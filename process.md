@@ -326,5 +326,22 @@ tank_battle/
 - 沉淀文档：`Engine/README.md`，含图元清单、手绘→引擎对照表、离屏说明与手写 ctx 约定。
 - 复核：80 个 JS `node --check` 通过。
 
+### mine_sweeping 增加 Loading 界面（2026-12-14）
+- **现状摸底**：扫雷为原生 DOM 老例子（40×20、140 雷），未接引擎场景链路；单击翻开 / 右键插旗 / 双击数字快开，首击后布雷（首格必安全）。CSS 里残留一套未接线的 `#loading` 样式，HTML/JS 均未引用。
+- **HTML**：新增 `#loading` 遮罩——旋转 spinner（mine.jpg 小图）、标题「扫雷」、进度条、百分比、「点击任意处跳过」提示。
+- **CSS**：替换残留样式为完整 loading 实现：深蓝渐变全屏、flex 居中、spinner 双圈反向旋转动画、进度条宽度随进度、`.hide` 淡出过渡 0.5s 后摘除遮罩。
+- **JS**：新增 `boot()`，按清单预载 14 张图（onload/onerror 都计完成，单图缺失不卡死）；进度实时更新到进度条与百分比；最短停留 600ms 防一闪而过；点击 / 触摸可跳过；全部就绪后淡出并 `start()` 初始化棋盘。入口由直接 `mines.start()` 改为 `mines.boot()`。
+- **实测**（http-server 8080）：loading 渐变背景 / spinner / 进度条 / 百分比渲染正常；800 格初始化、数字翻开、右键插旗与取消（剩雷 140→139→140）回归正常；14 张游戏资源 HEAD 全 200；控制台仅 favicon.ico 404（浏览器默认请求、项目其他页面同样存在，与本次改动无关）；`node --check` 通过。
 
+### chinese_chess_worker 重构：ES Module 分层 + DOM 交互 + 移动端 + AI 优化（2026-12-14）
+- **定位**：明确不接自研 Canvas 引擎，独立 DOM 实现；清理旧 `js/Chess`、`js/GUI`、`index.js`、534 行 `cache.js` 开局缓存与手写 Worker。
+- **分层**：
+  - `domain/` 纯逻辑（无 DOM/Worker，可单测）：`piece`（阵营/类型/价值/PSQ 位置分）、`rules`（车/马/相/仕/帅/炮/兵走法，蹩马腿/塞象眼/九宫/飞将）、`board`（落子/吃子/悔棋/合法走法过滤送将/将军/终局）、`notation`（中文记谱进退平）、`engine`（Negamax + Alpha-Beta）。
+  - `view/`：`geometry`（格子↔像素，内边距+容差）、`boardView`（SVG 棋盘线/九宫/炮位兵位角标/楚河汉界）、`pieceView`（棋子/选中/落点高亮/吃子还原）、`touch`（Pointer Events 统一鼠标触摸笔）。
+  - `controller/`：`aiService`（主线程搜索，预留 `setWorker` 后台卸载接口）、`gameController`（回合/选中/走子/AI 应招/悔棋/重开/提示/训练/胜负）。
+- **修复旧版硬伤**：标准开局（旧用残阵 initMap3）、悔棋按对象记录还原（旧 mans 字典反查失效）、重开清理旧棋子 DOM（旧调不存在的 `chess.init`）、走法过滤送将、将军/将死/困毙判定、坐标用 PointerEvent 相对容器换算（旧 offsetX 移动端不可靠）。
+- **算法优化**：MVV-LVA 吃子先行排序剪枝；子力+PSQ 位置分估值；Zobrist 哈希置换表缓存局面；走子/撤子还原不重建棋子；终局区分将死/困毙并给深度拖延分。
+- **移动端**：CSS 变量驱动棋盘尺寸，`≤640px` 侧栏下移；`touch-action: manipulation`、禁文本选择/拖拽。
+- **实测**：32 子对齐交叉点；点选出落点提示；红走子后 AI 应招、记谱「車九进一 / 炮3进5」、吃子减到 31 子；悔棋撤两步回 32 子红方回合；重开复位；控制台无 error。Node 侧复核开局 34 步、depth2 连续 6 步对弈无异常、记谱/悔棋/重开正确。文档见 `examples/chinese_chess_worker/README.md`。
+- **待办**：置换表可升级主变量表（depth/flag 精确值边界值）；杀手着法/历史启发；开局库；搜索卸载到独立 Worker（接口已预留）。
 
