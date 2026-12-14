@@ -5,14 +5,14 @@ export class Player extends Tank {
   constructor(name, x, y, img, cmdKeys) {
     super(x, y, img);
     this.name = name;
-    this.speed = 1;
+    // 移动速度：格/秒（按 dt 平滑推进，避免跳格顿挫）
+    this.speed = 5;
     this.cmdKeys = cmdKeys;
     this.keys = cmdKeys;
     this.face = this.key = cmdKeys.up;
     this.isMy = true;
     this.canMove = true;
     this.canFire = true;
-    this.tick = 0;
   }
 
   calcFire() {
@@ -24,39 +24,39 @@ export class Player extends Tank {
     }
   }
 
-  calcMove() {
+  calcMove(dt) {
     if (!this.canMove) return;
 
-    let dist = null;
     const $engine = this.getEngine();
+    let dx = 0, dy = 0;
 
     if ($engine.controller.has('w')) {
-      dist = this.move({ y: -this.speed });
+      dy = -1;
       this.face = this.key = this.keys.up;
     } else if ($engine.controller.has('s')) {
-      dist = this.move({ y: this.speed });
+      dy = 1;
       this.face = this.key = this.keys.down;
     } else if ($engine.controller.has('a')) {
-      dist = this.move({ x: -this.speed });
+      dx = -1;
       this.face = this.key = this.keys.left;
     } else if ($engine.controller.has('d')) {
-      dist = this.move({ x: this.speed });
+      dx = 1;
       this.face = this.key = this.keys.right;
     }
 
-    if (!dist) return;
+    if (!dx && !dy) return;
+
+    // 本帧位移（格），dt 为毫秒
+    const stepLen = (this.speed * dt) / 1000;
+    const dist = this.move({ x: dx * stepLen, y: dy * stepLen });
 
     const mapInstance = this.parent().parent();
     const blocked = mapInstance.calcCollisions(this, dist);
-    if (!blocked.length) {
-      this.rect(dist);
-      this.tick = 3;
-    }
+    if (!blocked.length) this.rect(dist);
   }
 
-  step() {
-    if (!this.tick) this.calcMove();
-    else this.tick--;
+  step(controller, dt) {
+    this.calcMove(dt);
     this.calcFire();
   }
 

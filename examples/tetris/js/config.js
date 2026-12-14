@@ -9,7 +9,7 @@ export const BOX_SIZE = 1;
 // 俄罗斯方块本体参数
 export const TETRIS_WIDTH = 10;
 export const TETRIS_HEIGHT = 15;
-export const TETRIS_SPEED = 250;
+export const TETRIS_SPEED = 400;
 
 // 资源相对根目录（本游戏无图片/音频资源，清单留空）
 export const imgBase = "./images/";
