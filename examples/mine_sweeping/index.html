@@ -54,8 +54,16 @@
       <button id="level-start">开始游戏</button>
     </div>
   </div>
-  <button id="start" aria-label="重新开始游戏">开始</button>
-  <div id="game"></div>
+  <div class="hud">
+    <button id="menu-btn" type="button" aria-label="返回难度选择">菜单</button>
+    <span id="mine-count" class="hud-num" aria-live="polite">剩10雷</span>
+    <button id="mode-btn" type="button" aria-label="切换插旗模式" aria-pressed="false">插旗</button>
+    <span id="timer" class="hud-num" aria-live="polite">000</span>
+    <button id="start" type="button" aria-label="重新开始游戏">重开</button>
+  </div>
+  <div class="board-wrap">
+    <div id="game"></div>
+  </div>
   <div id="win">
     <div class="table-cell">
       <img id="result" alt="游戏结果">

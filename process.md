@@ -443,3 +443,14 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **实现**：新增 `js/worker.js`（模块 Worker 入口，导入 `engine.searchBest`，回传 `{from,to,value}|null`）；`aiService.js` 构造接收 `worker`/`timeMs`，`_viaWorker` 注册一次性 error 监听，Worker 缺失或报错时回退主线程同步搜索（Promise 包一层 setTimeout 先让一帧刷新），新增 `dispose()` 终止 Worker；`gameController.js` 把 `worker`/`timeMs` 透传给 AIService；`main.js` 用 `new Worker(new URL("./worker.js", import.meta.url), {type:"module"})` 装配，构造失败回退 null，配置 `depth:3, timeMs:1500`。
 - **数据约定**：棋子为纯数据 `{key,type,side,name}`，无实例方法，结构化克隆安全；Worker 内 `new Board(board)` 重建代理棋盘。
 - **复核**：`node --check` 全量通过；主线程护栏回归 depth2/3 自对弈零非法、nodeLimit/timeMs 兜底合法；无头 Chrome（CDP）检测到独立 worker 目标拉起，红走 `車九进二` 后由 Worker 回 `炮3进5`，着法记录 2 条、消息回到「轮到红方」，无 JS 异常；唯一 404 为 favicon，已用内联 SVG 图标补位。
+
+### mine_sweeping：可用性/无障碍与判定重构（2026-12-14）
+- **手机棋盘裁切**：新增 `.board-wrap` 横向滚动容器（`overflow-x:auto`、惯性滚动），`#game` 内联块 `min-width:max-content`；宽列棋盘在窄屏可横滑查看全部格子，不再被 `ul overflow:hidden` 裁掉。
+- **触屏插旗入口**：HUD 新增「插旗/插旗中」模式切换按钮，`aria-pressed` 反映状态；触屏点按按当前模式走翻开或插旗，右键仍为插旗。
+- **返回难度面板**：新增「菜单」按钮，停止计时、清空棋盘并重新显示难度面板；面板再次开始时按当前 `levelConfig` 开局。
+- **计时器**：首击起每秒计时，胜利/失败/返回面板停止；HUD 三位秒数显示，重开自动归零。
+- **首击安全区**：`createMap` 布雷排除起点及其 8 邻域（3×3），保证首点不踩雷、邻域无雷，首点开出生一片。
+- **胜利判定重构**：移除绕弯的 `space===flags` 双向计数，改为 `safeLeft = 总格 - 雷数`，每翻开一个安全格递减，归零即判胜；`checkWin` 守卫防重复弹窗。
+- **键盘/无障碍**：格子 `tabindex=0`、`role=button`、`aria-label`；`Enter/Space` 翻开、`F` 插旗；首击布雷逻辑抽为 `prepareFirst` 供鼠标与键盘共用。
+- **代码清理**：`createDom` 删除永不执行的死分支并修正属性名；`dblclick` 局部遮蔽变量 `flags` 改名 `neighborFlags`；`searchBoom` 由递归 `setTimeout` 链改为 BFS 队列一次性全盘暴露雷格；数字/旗帜/雷格背景图统一 `background-size:contain` 居中，避免窄屏拉伸变形。
+- **复核**：`node --check` 通过；浏览器实测面板/预设/自定义校验、空白同步扩散、数字单翻、右键与触屏插旗计数、双击快开、胜利（safeLeft=0 弹 win）、失败（雷全显弹 lose）、重开、菜单返回、手机横滑、键盘操作均正常，控制台无 JS 报错。

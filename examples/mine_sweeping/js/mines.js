@@ -30,9 +30,14 @@
 	}
 
 	var game_arr = [];
-	var gameStatus = 0;
-	var w, h, mines, flags, space, isFirst, initStatus;
+	var gameStatus = 0; // 0 进行中, 1 胜利, -1 失败
+	var w, h, mines, flags, safeLeft, isFirst, initStatus;
 	var game;
+	var mode = 'open'; // 'open' 翻开 | 'flag' 插旗（触屏）
+	var timerId = null;
+	var seconds = 0;
+
+	var menuEl, mineCountEl, modeBtn, timerEl, startBtn, levelEl;
 
 	function start(_) {
 		setConfig(_)
@@ -47,15 +52,13 @@
 
 		game_arr = [];
 		gameStatus = 0;
-		space = w * h;
 		flags = mines;
-
+		safeLeft = w * h - mines;
 		isFirst = 1;
-		if(!(mines < w * h)) {
-			w = 40,
-			h = 20,
-			mines = 80;
-		}
+
+		stopTimer();
+		seconds = 0;
+		renderTimer();
 
 		setInfo();
 		createDom();
@@ -90,29 +93,22 @@
 
 	function createDom() {
 		game.innerHTML = '';
-		var lis = game.getElementsByTagName('li');
-		var len = lis.length
-		if(len) {
-			for(var x = 0; x < len; x++) {
-				lis.removeAttribute('className');
+		var div = document.createDocumentFragment();
+		for (var j = 0; j < h; j++) {
+			var ul = document.createElement('ul');
+			for (var i = 0; i < w; i++) {
+				var li = document.createElement('li');
+				li.x = i;
+				li.y = j;
+				li.tabIndex = 0;
+				li.setAttribute('role', 'button');
+				li.setAttribute('aria-label', '第 ' + (j + 1) + ' 行第 ' + (i + 1) + ' 列');
+				li.style.setProperty('--d', (j + i) * 4 + 'ms');
+				ul.appendChild(li);
 			}
-		} else {
-			var div = document.createDocumentFragment();
-			for (var j = 0; j < h; j++) {
-				var ul = document.createElement('ul');
-				for (var i = 0; i < w; i++) {
-					var li = document.createElement('li');
-					li.x = i;
-					li.y = j;
-					li.style.setProperty('--d', (j + i) * 4 + 'ms');
-					ul.appendChild(li);
-				}
-				div.appendChild(ul);
-			}
-			game.appendChild(div);
+			div.appendChild(ul);
 		}
-
-
+		game.appendChild(div);
 	}
 
 	function createArr() {
@@ -126,28 +122,39 @@
 		}
 	}
 
+	function shuffle(arr) {
+		for (var i = arr.length - 1; i > 0; i--) {
+			var k = rand(i + 1);
+			var t = arr[i];
+			arr[i] = arr[k];
+			arr[k] = t;
+		}
+	}
+
 	function createMap(y, x) {
-		var _mines = mines;
-		while(true) {
-			var _h = rand(h);
-			var _w = rand(w);
-			if(_h === y && _w === x) {
-				continue;
-			}
-			var el = game_arr[_h][_w]
-			if(typeof el.num === 'undefined') {
-				el.num = -1;
-				_mines--;
-				if(_mines === 0) {
-					break;
-				}
+		// 首击安全区：起点及其 8 邻域不布雷，保证首点开出生一片
+		var safe = {};
+		for (var dy = -1; dy <= 1; dy++) {
+			for (var dx = -1; dx <= 1; dx++) {
+				var ny = y + dy, nx = x + dx;
+				if (exist(ny, nx)) safe[ny + ',' + nx] = 1;
 			}
 		}
+		var candidates = [];
 		for (var j = 0; j < h; j++) {
 			for (var i = 0; i < w; i++) {
-				var el = game_arr[j][i];
-				if(typeof el.num === 'undefined') {
-					el.num = getNum(j, i);
+				if (!safe[j + ',' + i]) candidates.push([j, i]);
+			}
+		}
+		shuffle(candidates);
+		for (var m = 0; m < mines; m++) {
+			game_arr[candidates[m][0]][candidates[m][1]].num = -1;
+		}
+		for (var j2 = 0; j2 < h; j2++) {
+			for (var i2 = 0; i2 < w; i2++) {
+				var el = game_arr[j2][i2];
+				if (typeof el.num === 'undefined') {
+					el.num = getNum(j2, i2);
 				}
 			}
 		}
@@ -208,11 +215,41 @@
 	}
 
 	function setInfo() {
-		document.querySelector('#start').innerHTML = '剩' + flags + '雷';
+		mineCountEl.textContent = '剩' + flags + '雷';
 	}
 
 	function setEl(y, x, cl) {
 		game.childNodes[y].childNodes[x].className = cl;
+	}
+
+	/* 计时器 */
+	function startTimer() {
+		stopTimer();
+		seconds = 0;
+		renderTimer();
+		timerId = setInterval(function() {
+			seconds++;
+			renderTimer();
+		}, 1000);
+	}
+
+	function stopTimer() {
+		if (timerId) {
+			clearInterval(timerId);
+			timerId = null;
+		}
+	}
+
+	function renderTimer() {
+		timerEl.textContent = String(Math.min(seconds, 999)).padStart(3, '0');
+	}
+
+	function checkWin() {
+		if (safeLeft === 0 && gameStatus !== 1) {
+			gameStatus = 1;
+			stopTimer();
+			setMsg(1);
+		}
 	}
 
 	var winTimer;
@@ -239,12 +276,9 @@
 		function openCell(ry, rx) {
 			var el = game_arr[ry][rx];
 			el.open = 1;
-			space--;
+			safeLeft--;
 			setEl(ry, rx, 'num' + el.num);
-			if(space === flags && gameStatus !== 1) {
-				gameStatus = 1;
-				setMsg(1);
-			}
+			checkWin();
 		}
 
 		var queue = [[y, x]];
@@ -269,40 +303,35 @@
 		}
 	}
 
-	function searchBoom(y, x, time) {
-		time = time || 50;
-		if(exist(y, x)) {
-			var el = game_arr[y][x];
-			var num = el.num;
+	/* 踩雷后 BFS 全盘暴露雷格，替代原递归 setTimeout 链 */
+	function searchBoom(y, x) {
+		var seen = {};
+		var queue = [[y, x]];
+		seen[y + ',' + x] = 1;
+		while(queue.length) {
+			var cur = queue.shift();
+			var cy = cur[0], cx = cur[1];
+			var el = game_arr[cy][cx];
 			if(!el.boom) {
 				el.boom = 1;
 				if(el.flag) {
-					if(num === -1) {
-						setEl(y, x, 'mine_right');
-					} else {
-						setEl(y, x, 'mine_wrong');
-					}
-				} else if(num === -1){
-					setEl(y, x, 'mine');
+					setEl(cy, cx, el.num === -1 ? 'mine_right' : 'mine_wrong');
+				} else if(el.num === -1) {
+					setEl(cy, cx, 'mine');
 				}
-				if(time > 30) {
-					time -= 3;
-				}
-				setTimeout(function(){
-					searchBoom(y + 1, x + 1, time);
-					searchBoom(y, x + 1, time);
-					searchBoom(y - 1, x + 1, time);
-
-					searchBoom(y + 1, x - 1, time);
-					searchBoom(y, x - 1, time);
-					searchBoom(y - 1, x - 1, time);
-
-					searchBoom(y - 1, x, time);
-					searchBoom(y + 1, x, time);
-				}, time);
 			}
-		} else {
-			return false;
+			for(var dy = -1; dy <= 1; dy++) {
+				for(var dx = -1; dx <= 1; dx++) {
+					if(dy === 0 && dx === 0) continue;
+					var ny = cy + dy, nx = cx + dx;
+					if(!exist(ny, nx)) continue;
+					var key = ny + ',' + nx;
+					if(!seen[key]) {
+						seen[key] = 1;
+						queue.push([ny, nx]);
+					}
+				}
+			}
 		}
 	}
 
@@ -316,7 +345,7 @@
 	}
 
 	function getFlags(y, x) {
-		var count =
+		return (
 			getFlag(y + 1, x + 1) +
 			getFlag(y, x + 1) +
 			getFlag(y - 1, x + 1) +
@@ -324,8 +353,8 @@
 			getFlag(y, x - 1) +
 			getFlag(y - 1, x - 1) +
 			getFlag(y - 1, x) +
-			getFlag(y + 1, x);
-		return count;
+			getFlag(y + 1, x)
+		);
 	}
 
 	function click(y, x) {
@@ -335,6 +364,7 @@
 				var num = el.num;
 				if(num === -1) {
 					gameStatus = -1;
+					stopTimer();
 					setMsg();
 					searchBoom(y, x);
 				} else if(num === 0) {
@@ -342,12 +372,8 @@
 				} else {
 					setEl(y, x, 'num' + num);
 					el.open = 1;
-					space--;
-
-					if(space === flags) {
-						gameStatus = 1;
-						setMsg(1);
-					}
+					safeLeft--;
+					checkWin();
 				}
 			}
 		}
@@ -357,8 +383,8 @@
 		var el = game_arr[y][x];
 		var num = el.num;
 		if(num > 0) {
-			var flags = getFlags(y, x);
-			if(num === flags) {
+			var neighborFlags = getFlags(y, x);
+			if(num === neighborFlags) {
 				click(y + 1, x + 1);
 				click(y, x + 1);
 				click(y - 1, x + 1);
@@ -376,12 +402,10 @@
 		if(!el.open) {
 			if(el.flag) {
 				flags++;
-				space++;
 				delete el.flag;
 				setEl(y, x, '');
 			} else if(flags){
 				flags--;
-				space--;
 				el.flag = 1;
 				setEl(y, x, 'flag');
 			}
@@ -389,7 +413,7 @@
 	}
 
 	function bindLevel() {
-		var levelEl = document.querySelector('#level');
+		levelEl = document.querySelector('#level');
 		var startBtn = document.querySelector('#level-start');
 		var tip = document.querySelector('#level-tip');
 
@@ -461,9 +485,7 @@
 			var v = validateLevel(levelConfig);
 			if (!v.ok) return;
 			levelEl.classList.add('hide');
-			setTimeout(function() {
-				levelEl.style.display = 'none';
-			}, 500);
+			levelEl.style.display = 'none';
 			start(levelConfig);
 		};
 
@@ -471,6 +493,11 @@
 	}
 
 	function bindDom() {
+		menuEl = document.querySelector('#menu-btn');
+		mineCountEl = document.querySelector('#mine-count');
+		modeBtn = document.querySelector('#mode-btn');
+		timerEl = document.querySelector('#timer');
+		startBtn = document.querySelector('#start');
 
 		document.querySelector('#win').onclick = function(){
 			if(delayed) {
@@ -482,13 +509,32 @@
 		document.querySelector('#win').addEventListener("transitionend", function(){
 			this.removeAttribute('style');
 			this.removeAttribute('class');
-			document.querySelector('#start').innerHTML = '点击开始';
-			document.querySelector('#start').className = 'colorful';
+			startBtn.classList.remove('colorful');
 		})
 
-		document.querySelector('#start').onclick = function(){
-			this.removeAttribute('class');
+		startBtn.onclick = function(){
+			startBtn.classList.remove('colorful');
 			start();
+		}
+
+		/* 返回难度选择面板 */
+		menuEl.onclick = function() {
+			stopTimer();
+			seconds = 0;
+			renderTimer();
+			gameStatus = 0;
+			levelEl = document.querySelector('#level');
+			levelEl.classList.remove('hide');
+			levelEl.style.display = 'flex';
+			game.innerHTML = '';
+		}
+
+		/* 触屏翻开/插旗模式切换 */
+		modeBtn.onclick = function() {
+			mode = mode === 'open' ? 'flag' : 'open';
+			var on = mode === 'flag';
+			modeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+			modeBtn.textContent = on ? '插旗中' : '插旗';
 		}
 
 		document.body.onselectstart = function(){
@@ -497,49 +543,78 @@
 
 		game = document.querySelector('#game');
 
-		game.ondblclick = function(event){
-			if(!gameStatus) {
-				var target = event.target;
-				if(target.tagName === 'LI') {
-					var y = target.y, x = target.x;
-					dblclick(y, x);
-				}
-				if(space === flags) {
-					gameStatus = 1;
-					setMsg(1);
-				}
-				setInfo();
+		function targetCell(event) {
+			var target = event.target;
+			if(target && target.tagName === 'LI') {
+				return { y: target.y, x: target.x };
 			}
-			return false;
+			return null;
+		}
+
+		function prepareFirst(y, x) {
+			if(isFirst) {
+				createMap(y, x);
+				isFirst = 0;
+				startTimer();
+			}
 		}
 
 		game.onclick = function(event){
 			if(!gameStatus) {
-				var target = event.target;
-				if(target.tagName === 'LI') {
-					var y = target.y, x = target.x;
-					if(isFirst) {
-						createMap(y, x);
-						isFirst = 0;
+				var cell = targetCell(event);
+				if(cell) {
+					prepareFirst(cell.y, cell.x);
+					if(mode === 'flag') {
+						contextmenu(cell.y, cell.x);
+					} else {
+						click(cell.y, cell.x);
 					}
-					click(y, x);
+					setInfo();
 				}
 			}
 			return false;
 		}
 
-		game.oncontextmenu = function() {
+		game.oncontextmenu = function(event) {
 			if(!gameStatus) {
-				var target = event.target;
-				if(target.tagName === 'LI') {
-					var y = target.y, x = target.x;
-					contextmenu(y, x)
+				var cell = targetCell(event);
+				if(cell) {
+					contextmenu(cell.y, cell.x);
+					setInfo();
 				}
-				setInfo();
 			}
 			return false;
 		}
 
+		game.ondblclick = function(event){
+			if(!gameStatus) {
+				var cell = targetCell(event);
+				if(cell) {
+					dblclick(cell.y, cell.x);
+					checkWin();
+					setInfo();
+				}
+			}
+			return false;
+		}
+
+		/* 键盘无障碍：Enter/Space 翻开，F 插旗 */
+		game.onkeydown = function(event) {
+			if(!gameStatus) {
+				var cell = targetCell(event);
+				if(!cell) return;
+				if(event.code === 'Enter' || event.code === 'Space') {
+					event.preventDefault();
+					prepareFirst(cell.y, cell.x);
+					if(mode === 'flag') contextmenu(cell.y, cell.x); else click(cell.y, cell.x);
+					setInfo();
+				} else if(event.code === 'KeyF') {
+					event.preventDefault();
+					contextmenu(cell.y, cell.x);
+					setInfo();
+				}
+			}
+		}
 	}
 
 	function boot() {
