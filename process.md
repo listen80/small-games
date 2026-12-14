@@ -450,6 +450,12 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **落地**：Worker 内只常驻 `TranspositionTable`，与主线程调度一致；`cancel()` 向 Worker 发 `{type:"reset"}` 清空缓存防串局；搜索消息补 `{type:"search"}` 协议；杀手着法/历史启发仍每次搜索新建。引擎未改动（未保留 killers/history 注入钩子）。
 - **复核**：`node --check` 全量通过；护栏回归 depth2/3 自对弈零非法、nodeLimit/timeMs 兜底合法；复用 TT 自对弈 24 步零非法，reset 后搜索仍合法；无头 Chrome（CDP）干净重载后 0 步 32 子，走一步红棋由 Worker 回招，记谱 2 条、消息回「轮到红方」，无 404、无 JS 异常。
 
+### chinese_chess_worker 第十批：Worker 在途搜索可中止（terminate 重建）（2026-12-14）
+- **问题**：上一批 `cancel()` 只递增令牌丢弃旧回调，Worker 里的在途同步搜索仍会跑到时限才停，后台线程空耗；悔棋/重开/终局期间不打断。
+- **约束**：Worker 单线程，`onmessage` 里的同步搜索跑完前收不到下一条消息，postMessage 式 abort 无法中途打断；唯一即时手段是 `terminate()` 销毁线程。
+- **实现**：Worker 改为工厂惰性创建（`workerFactory`），`AIService` 记录 `_workerBusy` 与在途 `_pending` resolve；`cancel()` 时先强制 resolve(null) 防控制器 busy 挂起——忙碌中 `terminate()` 并置空、下次计算惰性重建；空闲时保留 Worker 仅发 `reset` 清置换表。`main.js` 传工厂函数，`gameController` 透传；移除未使用的 `setWorker`。
+- **复核**：`node --check` 通过；护栏回归 depth2/3 零非法、兜底合法；Node 服务单测：忙碌 cancel 后 Worker 终止置空、在途 Promise 为 null，再次计算重建并正常收招，空闲 cancel 仅发 reset 不终止，工厂返回 null 回退主线程出着法；无头 Chrome（CDP）0 步 32 子 → 走子 Worker 回招 2 步 → 重开复位 0 步 32 子，无 404、无 JS 异常。
+
 ### mine_sweeping：可用性/无障碍与判定重构（2026-12-14）
 - **手机棋盘裁切**：新增 `.board-wrap` 横向滚动容器（`overflow-x:auto`、惯性滚动），`#game` 内联块 `min-width:max-content`；宽列棋盘在窄屏可横滑查看全部格子，不再被 `ul overflow:hidden` 裁掉。
 - **触屏插旗入口**：HUD 新增「插旗/插旗中」模式切换按钮，`aria-pressed` 反映状态；触屏点按按当前模式走翻开或插旗，右键仍为插旗。

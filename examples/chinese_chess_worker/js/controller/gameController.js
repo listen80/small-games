@@ -25,7 +25,7 @@ export class GameController {
   constructor(els, opts = {}) {
     this.els = els;
     this.board = new Board();
-    this.ai = new AIService({ depth: opts.depth ?? 3, worker: opts.worker ?? null, timeMs: opts.timeMs ?? 0 });
+    this.ai = new AIService({ depth: opts.depth ?? 3, workerFactory: opts.workerFactory ?? null, timeMs: opts.timeMs ?? 0 });
 
     this.pieceViews = new Map(); // key = `${x},${y}` -> PieceView
     this.selected = null; // {x,y,view,moves}

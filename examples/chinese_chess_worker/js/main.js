@@ -17,13 +17,15 @@ const els = {
   trainBtn: document.getElementById("train"),
 };
 
-// 搜索优先放到独立 Worker 后台线程，避免长搜索阻塞 UI；构造失败则回退主线程
-let worker = null;
-try {
-  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-} catch (err) {
-  worker = null;
-}
+// 搜索优先放到独立 Worker 后台线程，避免长搜索阻塞 UI；用工厂惰性创建，
+// 停止在途搜索时可 terminate 并在下次计算时重建；构造失败则回退主线程
+const workerFactory = () => {
+  try {
+    return new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  } catch (err) {
+    return null;
+  }
+};
 
 // 搜索深度：可按设备性能调整；timeMs 为单步搜索时限护栏（0 表示不限）
-new GameController(els, { depth: 3, worker, timeMs: 1500 });
+new GameController(els, { depth: 3, workerFactory, timeMs: 1500 });
