@@ -444,6 +444,12 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **数据约定**：棋子为纯数据 `{key,type,side,name}`，无实例方法，结构化克隆安全；Worker 内 `new Board(board)` 重建代理棋盘。
 - **复核**：`node --check` 全量通过；主线程护栏回归 depth2/3 自对弈零非法、nodeLimit/timeMs 兜底合法；无头 Chrome（CDP）检测到独立 worker 目标拉起，红走 `車九进二` 后由 Worker 回 `炮3进5`，着法记录 2 条、消息回到「轮到红方」，无 JS 异常；唯一 404 为 favicon，已用内联 SVG 图标补位。
 
+### chinese_chess_worker 第九批：Worker 置换表跨回合复用（2026-12-14）
+- **初衷**：上一批 Worker 每步新建置换表，残局相近局面无法复用；拟把 TT/杀手/历史启发都提升为 Worker 模块级常驻，跨回合命中缓存。
+- **实测拆解**（Node v22，12 个序贯局面，depth2/3 各三轮）：仅复用 TT 与每步新建基本中性（±几个百分点，序贯开局 transposition 命中少，后盘短分支才见效）；连杀手/历史启发一起复用则偏慢约 2%~5%——历史分跨回合只增不减，旧好着分数膨胀、误导走法排序。
+- **落地**：Worker 内只常驻 `TranspositionTable`，与主线程调度一致；`cancel()` 向 Worker 发 `{type:"reset"}` 清空缓存防串局；搜索消息补 `{type:"search"}` 协议；杀手着法/历史启发仍每次搜索新建。引擎未改动（未保留 killers/history 注入钩子）。
+- **复核**：`node --check` 全量通过；护栏回归 depth2/3 自对弈零非法、nodeLimit/timeMs 兜底合法；复用 TT 自对弈 24 步零非法，reset 后搜索仍合法；无头 Chrome（CDP）干净重载后 0 步 32 子，走一步红棋由 Worker 回招，记谱 2 条、消息回「轮到红方」，无 404、无 JS 异常。
+
 ### mine_sweeping：可用性/无障碍与判定重构（2026-12-14）
 - **手机棋盘裁切**：新增 `.board-wrap` 横向滚动容器（`overflow-x:auto`、惯性滚动），`#game` 内联块 `min-width:max-content`；宽列棋盘在窄屏可横滑查看全部格子，不再被 `ul overflow:hidden` 裁掉。
 - **触屏插旗入口**：HUD 新增「插旗/插旗中」模式切换按钮，`aria-pressed` 反映状态；触屏点按按当前模式走翻开或插旗，右键仍为插旗。

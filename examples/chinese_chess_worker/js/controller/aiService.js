@@ -27,10 +27,11 @@ export class AIService {
     this.worker = worker;
   }
 
-  /** 使所有在途搜索令牌失效（重开/悔棋/终局时调用），并清空置换表避免串局。 */
+  /** 使所有在途搜索令牌失效（重开/悔棋/终局时调用），并清空主线程与 Worker 缓存避免串局。 */
   cancel() {
     this._token += 1;
     this.cache.clear();
+    if (this.worker) this.worker.postMessage({ type: "reset" });
   }
 
   /** 释放 Worker（页面销毁时调用）。 */
@@ -74,7 +75,7 @@ export class AIService {
       };
       worker.addEventListener("message", onMsg);
       worker.addEventListener("error", onErr, { once: true });
-      worker.postMessage({ board, side, depth: this.depth, timeMs: this.timeMs });
+      worker.postMessage({ type: "search", board, side, depth: this.depth, timeMs: this.timeMs });
     });
   }
 }
