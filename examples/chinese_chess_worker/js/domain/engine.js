@@ -11,8 +11,9 @@
  */
 
 import { Board, ROWS, COLS } from "./board.js";
-import { PIECE_VALUE, psqValue } from "./piece.js";
+import { PIECE_VALUE } from "./piece.js";
 import { legalMoves, isInCheck } from "./rules.js";
+import { evaluate, evaluateSide } from "./evaluate.js";
 
 const MATE = 100000;
 const DRAW = 0;
@@ -67,20 +68,6 @@ function hashBoard(board) {
     }
   }
   return h;
-}
-
-/** 静态估值：以红方为正，返回子力 + 位置分差。 */
-function evaluate(board) {
-  let score = 0;
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const p = board[y][x];
-      if (!p) continue;
-      const v = PIECE_VALUE[p.type] + psqValue(p.type, p.side, x, y);
-      score += p.side === 1 ? v : -v;
-    }
-  }
-  return score;
 }
 
 /** 走法排序分：主变量 > 杀手着法 > 吃子(MVV-LVA) > 历史启发。 */
@@ -269,7 +256,4 @@ function quiescence(proxy, side, alpha, beta, cache, killers, history, ply) {
   return alpha;
 }
 
-/** 局面评分（供提示/展示用，当前行动方视角）。 */
-export function evaluateSide(board, side) {
-  return side === 1 ? evaluate(board) : -evaluate(board);
-}
+export { evaluate, evaluateSide };

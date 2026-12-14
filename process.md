@@ -386,3 +386,11 @@ tank_battle/
 - **无障碍**：prefers-reduced-motion 下动画/过渡瞬时；消息条 ole="status"；窄屏断点保留。
 - **复核**：全量 
 ode --check 通过；HTML id/CSS 类/JS 键名一致性校验通过；depth2 24 步自对弈无非法着法、无死循环。README 补「视觉与动效」小节。
+
+### chinese_chess_worker 第三批：估值特征细化（2026-12-14）
+- **抽出 evaluate.js**：原 engine 内 valuate 仅子力+PSQ；新增纯逻辑 domain/evaluate.js，双方分别统计后做差，对称开局估值为 0。
+- **新增特征**：机动性（车/马/炮/兵可走格数，2/格）、过河兵(14)与中路兵(6)、双仕/双相完整防御(12/份)、中路非兵棋子(3/子)、被将军叶子惩罚(18)；权重集中 WEIGHTS 可调。
+- **回接**：engine.js 移除本地 evaluate/evaluateSide，改为引用 evaluate.js；走法排序/静止搜索/置换表逻辑不变。
+- **复核**：全量 
+ode --check 通过；对称局 eval=0、多一车 eval 为正；depth2/3 各 30 步自对弈无非法着法、无死循环；depth2 首手约 174ms、depth3 冷搜约 812ms（无缓存，对局复用 TT）。
+- **待办（后排）**：增量估值避免叶子全量重算；细化 PSQ 弱表（相/仕/帅/炮）；炮架结构、兵阵连通性；开局库；独立 Worker。
