@@ -95,11 +95,16 @@ html, body {
   -webkit-user-select: none;
 }
 
-#lines, #hints, #mans {
+/* 叠放顺序（自下而上）：棋盘线 SVG → 落点提示 → 上一步标记 → 棋子 */
+#lines, #hints, #lastmove, #mans {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
+#lines { z-index: 1; }
+#hints { z-index: 2; }
+#lastmove { z-index: 3; }
+#mans { z-index: 4; }
 
 .board-svg {
   position: absolute;
@@ -175,6 +180,37 @@ html, body {
 @keyframes hintPulse {
   0%, 100% { transform: scale(1); opacity: .85; }
   50% { transform: scale(1.25); opacity: .5; }
+}
+
+/* 上一步标记：起点实心圆点，目标点金色圆环 */
+.move-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.mark-from::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--piece) * .3);
+  height: calc(var(--piece) * .3);
+  left: calc(var(--piece) * -.15);
+  top: calc(var(--piece) * -.15);
+  border-radius: 50%;
+  background: rgba(138, 90, 36, .8);
+  box-shadow: 0 0 0 2px rgba(233, 201, 143, .6);
+}
+.mark-to::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--piece) * .74);
+  height: calc(var(--piece) * .74);
+  left: calc(var(--piece) * -.37);
+  top: calc(var(--piece) * -.37);
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(217, 164, 65, .65), inset 0 0 6px rgba(217, 164, 65, .25);
 }
 
 /* 消息条 */

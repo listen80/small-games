@@ -461,6 +461,12 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **实现**：抽出 `_searchMain(board, side, token)` 复用主线程搜索；`_viaWorker` 捕获 Worker `error` 与发送异常后，`terminate()` 坏线程并置空（下次计算经工厂重建），对本次请求回退一次主线程同步搜索；令牌失效仍返回 null。正常 message 路径不变。
 - **复核**：`node --check` 通过；护栏回归 depth2/3 零非法、兜底合法；Node 服务单测：error 与 postMessage 抛错两条路径均回退主线程出合法着法、坏 Worker 置空；正常 message 仍走 Worker 且线程存活；空闲 cancel 不触发重建；无头 Chrome（CDP）0 步 32 子 → 走子 Worker 回招 2 步，无 404、无 JS 异常。
 
+### chinese_chess_worker 第十二批：层级规整、阵营字修正、上一步标记（2026-12-14）
+- **层级**：棋盘线 SVG 从直接挂到容器改为放入 `#lines` 层；四层显式 z-index（自下而上：lines SVG z1 → hints z2 → lastmove z3 → mans 棋子 z4），各层 `pointer-events:none`，输入统一在容器接收。
+- **阵营字修正**：`piece.js` 的 `NAMES` 表红/黑异体字原先对调——黑方误显示相/仕/帅/兵，红方误显示象/士/将/卒；改为黑：车马象士将士卒，红：車馬相仕帅砲兵。
+- **上一步标记**：新增 `LastMoveLayer`（起点深色圆点 + 目标点金色圆环）；玩家走子、AI 应招、训练对局后刷新，悔棋/重开清除，窗口缩放按最后一手重绘；HTML 新增 `#lastmove` 层。
+- **复核**：`node --check` 14 个 JS 全过；护栏回归开局 32 子、depth2/3 着法合法；无头 Chrome（CDP）初始黑/红阵营字正确，走子 + AI 回招 2 步后 2 枚标记（mark-from/mark-to）、记谱正确、31 子、无 JS 异常；悔棋后标记清零、复位 32 子，重开同样清零。
+
 ### mine_sweeping：可用性/无障碍与判定重构（2026-12-14）
 - **手机棋盘裁切**：新增 `.board-wrap` 横向滚动容器（`overflow-x:auto`、惯性滚动），`#game` 内联块 `min-width:max-content`；宽列棋盘在窄屏可横滑查看全部格子，不再被 `ul overflow:hidden` 裁掉。
 - **触屏插旗入口**：HUD 新增「插旗/插旗中」模式切换按钮，`aria-pressed` 反映状态；触屏点按按当前模式走翻开或插旗，右键仍为插旗。

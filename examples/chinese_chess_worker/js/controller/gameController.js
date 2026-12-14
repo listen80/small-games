@@ -8,7 +8,7 @@
 import { Board } from "../domain/board.js";
 import { moveText } from "../domain/notation.js";
 import { BoardView } from "../view/boardView.js";
-import { PieceView, MoveHintLayer } from "../view/pieceView.js";
+import { PieceView, MoveHintLayer, LastMoveLayer } from "../view/pieceView.js";
 import { PointerInput } from "../view/touch.js";
 import { pointToCell } from "../view/geometry.js";
 import { AIService } from "./aiService.js";
@@ -32,8 +32,9 @@ export class GameController {
     this.busy = false; // AI 思考中锁定输入
     this.over = false;
 
-    this.boardView = new BoardView(els.board);
+    this.boardView = new BoardView(els.lineLayer);
     this.hints = new MoveHintLayer(els.hintLayer);
+    this.lastMove = new LastMoveLayer(els.lastMoveLayer);
     this.input = new PointerInput(els.board, (px, py) => this.handlePress(px, py));
 
     this._bindButtons();
@@ -56,6 +57,7 @@ export class GameController {
     this.size = this._readSize();
     for (const view of this.pieceViews.values()) view.setSize(this.size);
     this.hints.show(this.selected?.moves ?? [], this.size);
+    this.lastMove.refresh(this.size);
     this.renderAll();
   }
 
@@ -162,6 +164,7 @@ export class GameController {
     if (!result) return;
 
     this._syncView([fx, fy], [tx, ty]);
+    this.lastMove.show([fx, fy], [tx, ty], this.size);
     this.clearSelection();
     this.refreshMoveList();
 
@@ -174,6 +177,7 @@ export class GameController {
       const r = this.board.move(...best.from, ...best.to);
       if (!r) return;
       this._syncView(best.from, best.to);
+      this.lastMove.show(best.from, best.to, this.size);
       this.clearSelection();
       this.refreshMoveList();
       if (this.checkTerminal()) return;
@@ -229,6 +233,7 @@ export class GameController {
     this.over = false;
     this.busy = false;
     this.clearSelection();
+    this.lastMove.clear();
     this.renderAll();
     this.refreshMoveList();
     this.say("已悔棋，轮到红方");
@@ -240,6 +245,7 @@ export class GameController {
     this.over = false;
     this.busy = false;
     this.clearSelection();
+    this.lastMove.clear();
     this.renderAll();
     this.refreshMoveList();
     this.say("红方先行");
@@ -266,6 +272,7 @@ export class GameController {
         const r = this.board.move(...mv.from, ...mv.to);
         if (!r) { this.say("训练结束"); return; }
         this._syncView(mv.from, mv.to);
+        this.lastMove.show(mv.from, mv.to, this.size);
         this.refreshMoveList();
         if (this.checkTerminal()) return;
         auto();

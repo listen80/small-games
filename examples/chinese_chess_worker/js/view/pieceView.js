@@ -78,3 +78,41 @@ export class MoveHintLayer {
     }
   }
 }
+
+/** 上一步着法标记层：起点圆点 + 目标点圆环。 */
+export class LastMoveLayer {
+  constructor(layer) {
+    this.layer = layer;
+    this.marks = [];
+    this.last = null; // [from, to]
+  }
+
+  clear() {
+    this.marks.forEach((m) => m.remove());
+    this.marks = [];
+    this.last = null;
+  }
+
+  /**
+   * @param {[number,number]} from 起点格
+   * @param {[number,number]} to 目标格
+   * @param {{width:number,height:number}} size 容器尺寸
+   */
+  show(from, to, size) {
+    this.clear();
+    this.last = [from, to];
+    [from, to].forEach(([x, y], i) => {
+      const { px, py } = cellToPixel(x, y, size.width, size.height);
+      const wrap = document.createElement("div");
+      wrap.className = `move-mark ${i === 0 ? "mark-from" : "mark-to"}`;
+      wrap.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
+      this.layer.appendChild(wrap);
+      this.marks.push(wrap);
+    });
+  }
+
+  /** 尺寸变化后按最后一手重绘标记。 */
+  refresh(size) {
+    if (this.last) this.show(this.last[0], this.last[1], size);
+  }
+}

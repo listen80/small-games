@@ -24,12 +24,12 @@ const OY = PAD;
 
 export class BoardView {
   /**
-   * @param {HTMLElement} container 棋盘容器
+   * @param {HTMLElement} layer 棋盘线层容器（#lines）
    */
-  constructor(container) {
-    this.container = container;
+  constructor(layer) {
+    this.layer = layer;
     this.svg = el("svg", { class: "board-svg", viewBox: `0 0 ${VW} ${VH}`, preserveAspectRatio: "none" });
-    container.appendChild(this.svg);
+    layer.appendChild(this.svg);
     this.draw();
   }
 

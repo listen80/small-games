@@ -21,8 +21,8 @@ js/
     engine.js              Negamax + Alpha-Beta 搜索引擎、置换表、杀手表、历史启发、静止搜索
   view/                    视图层：不含规则判断
     geometry.js            网格几何：格子坐标 ↔ 像素坐标（内边距、步距、落点容差）
-    boardView.js           棋盘线/九宫/炮位兵位角标/楚河汉界（SVG，随容器缩放）
-    pieceView.js           棋子双层 DOM（外层定位 / 内层瓷感牌面）、选中/可落点高亮、吃子移除与还原
+    boardView.js           棋盘线/九宫/炮位兵位角标/楚河汉界（SVG，置于 #lines 层，随容器缩放）
+    pieceView.js           棋子双层 DOM（外层定位 / 内层瓷感牌面）、选中/可落点高亮、上一步起止标记、吃子移除与还原
     touch.js               Pointer Events 归一化（鼠标/触摸/触控笔统一）
   controller/
     aiService.js           AI 调度：Worker 工厂惰性创建；忙碌中 cancel 直接 terminate 并按需重建，空闲仅清缓存；Worker 异常回退主线程兜底；代次令牌取消在途结果，dispose 释放 Worker
@@ -65,6 +65,8 @@ index.html                页面骨架、标题栏、消息条与按钮（提示
 
 - 配色：暖棕渐变底 + 木纹棋盘，棋子为径向渐变瓷感圆牌；金色描边表示选中，侧栏卡片与木棕按钮统一新中式质感。
 - 结构：棋子拆成外层 `.piece`（负责位移动画）与内层 `.piece-inner`（负责牌面配色与选中缩放），避免定位 transform 与缩放动画互相覆盖；可落点提示同样拆外层定位、内层呼吸脉冲。
+- 叠放（自下而上）：`#lines` 棋盘线 SVG(z1) → `#hints` 落点提示(z2) → `#lastmove` 上一步标记(z3) → `#mans` 棋子(z4)；各层 `pointer-events: none`，输入只在容器上统一接收。
+- 上一步标记：每步走完在起点留深色圆点、目标点留金色圆环；悔棋、重开后清除；窗口缩放按最后一手重绘。
 - 动效：标题/棋盘/侧栏依次 `fadeUp` 入场，棋子 `pieceIn` 缩放入场，落点 `hintPulse` 呼吸；按钮 hover 提亮、`:active` 按压缩放。消息条有 `thinking`（AI 思考中，金色）与 `over`（终局，加粗）两种状态类。
 - 无障碍：所有动画与过渡在 `prefers-reduced-motion: reduce` 下降为瞬时，消息条带 `role="status"`。
 
@@ -136,4 +138,4 @@ index.html                页面骨架、标题栏、消息条与按钮（提示
 
 - 开局库（固定常见应着）替代浅层搜索，加快前几步。
 - 细化炮/相 PSQ 弱表；炮架结构、兵阵连通性等更丰富的位置估值。
-- 难度选边（人机先后手）；上一步标记/音效；认输；棋谱导出。
+- 难度选边（人机先后手）；音效；认输；棋谱导出。

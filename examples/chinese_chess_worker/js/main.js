@@ -7,8 +7,10 @@ import { GameController } from "./controller/gameController.js";
 
 const els = {
   board: document.getElementById("container"),
+  lineLayer: document.getElementById("lines"),
   pieceLayer: document.getElementById("mans"),
   hintLayer: document.getElementById("hints"),
+  lastMoveLayer: document.getElementById("lastmove"),
   moves: document.getElementById("moves"),
   msg: document.getElementById("msg"),
   hintBtn: document.getElementById("hint"),
