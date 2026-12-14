@@ -9,13 +9,13 @@
  * 在途搜索返回的结果会被丢弃。
  */
 
-import { searchBest } from "../domain/engine.js";
+import { searchBest, TranspositionTable } from "../domain/engine.js";
 
 export class AIService {
   constructor({ depth = 3 } = {}) {
     this.depth = depth;
     this.worker = null;
-    this.cache = new Map();
+    this.cache = new TranspositionTable();
     this._token = 0; // 代次令牌：递增使旧回调失效
   }
 
@@ -23,9 +23,10 @@ export class AIService {
     this.worker = worker;
   }
 
-  /** 使所有在途搜索令牌失效（重开/悔棋/终局时调用）。 */
+  /** 使所有在途搜索令牌失效（重开/悔棋/终局时调用），并清空置换表避免串局。 */
   cancel() {
     this._token += 1;
+    this.cache.clear();
   }
 
   /**

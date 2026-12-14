@@ -2,12 +2,10 @@
  * engine.js —— 象棋 AI 搜索引擎（纯逻辑，可在主线程或 Worker 中运行）
  *
  * 相对旧版的优化：
- *  1. Alpha-Beta 剪枝 + 吃子先行（MVV-LVA：按被吃子价值 - 走子子力排序），
- *     先搜高分招法，尽早触发 Beta 剪枝。
- *  2. 增量局面估值：走子只调整被移动子与被吃子的价值差，不再每节点重建棋子、全盘求和。
- *  3. 置换表（Zobrist 哈希）缓存已搜局面的分值与深度，避免重复展开。
- *  4. 走法生成复用 board 层的合法走法（已过滤送将），搜索内不再重复判定照面。
- *  5. 搜索深度可配；无子可走按负大分处理（被将死/困毙）。
+ *  1. Negamax + Alpha-Beta 剪枝；走法排序：主变量 → 杀手着法 → 吃子(MVV-LVA) → 历史启发。
+ *  2. 置换表（Zobrist 哈希）：区分精确值/上界/下界，携带主变量着法；固定容量，超容淘汰旧条目。
+ *  3. 杀手着法（同深度 beta 剪枝的非吃子好着）与历史启发，提升剪枝率。
+ *  4. 重复局面判和；静止搜索只展开吃子，避免浅层截断估值抖动；终局区分将死/困毙并给深度拖延分。
  *
  * 估值以「side=1 红方」为正视角；搜索在双方间取负。
  */
@@ -17,11 +15,17 @@ import { PIECE_VALUE, psqValue } from "./piece.js";
 import { legalMoves, isInCheck } from "./rules.js";
 
 const MATE = 100000;
+const DRAW = 0;
 
 // 置换表条目类型：精确值 / 下界（实际值 >= 缓存分）/ 上界（实际值 <= 缓存分）
 const FLAG_EXACT = 0;
 const FLAG_LOWER = 1;
 const FLAG_UPPER = 2;
+
+// 置换表容量（条目数）；超出后按插入时间淘汰最旧条目
+const TT_CAPACITY = 40000;
+// 历史启发加分基数（按深度衰减）
+const HISTORY_BASE = 10000;
 
 /** 简单确定性伪随机生成器，用于 Zobrist 键。 */
 function makeZobrist() {
@@ -79,7 +83,15 @@ function evaluate(board) {
   return score;
 }
 
-/** 生成一方走法并按吃子优先级排序（MVV-LVA）；同样过滤送将走法。 */
+/** 走法排序分：主变量 > 杀手着法 > 吃子(MVV-LVA) > 历史启发。 */
+function moveOrderScore(mv, depth, pvMove, killer, history) {
+  if (pvMove && mv.from[0] === pvMove[0] && mv.from[1] === pvMove[1] && mv.to[0] === pvMove[2] && mv.to[1] === pvMove[3]) return 10000000;
+  if (killer && mv.from[0] === killer[0] && mv.from[1] === killer[1] && mv.to[0] === killer[2] && mv.to[1] === killer[3]) return 9000000;
+  if (mv.captured) return 1000000 + PIECE_VALUE[mv.captured.type] * 10 - PIECE_VALUE[mv.piece.type];
+  return history[`${mv.from[0]},${mv.from[1]},${mv.to[0]},${mv.to[1]}`] || 0;
+}
+
+/** 生成一方走法（已过滤送将），附加吃子标记与排序所需字段。 */
 function orderedMoves(board, side) {
   const out = [];
   for (let y = 0; y < ROWS; y++) {
@@ -88,13 +100,10 @@ function orderedMoves(board, side) {
       if (!p || p.side !== side) continue;
       for (const [tx, ty] of legalMoves(p.type, x, y, side, board)) {
         if (leavesKingInCheck(x, y, tx, ty, side, board)) continue;
-        const target = board[ty][tx];
-        const score = target ? PIECE_VALUE[target.type] * 10 - PIECE_VALUE[p.type] : 0;
-        out.push({ from: [x, y], to: [tx, ty], piece: p, score });
+        out.push({ from: [x, y], to: [tx, ty], piece: p, captured: board[ty][tx] });
       }
     }
   }
-  out.sort((a, b) => b.score - a.score);
   return out;
 }
 
@@ -110,30 +119,67 @@ function leavesKingInCheck(fx, fy, tx, ty, side, board) {
   return check;
 }
 
+/** 置换表：固定容量，超容按插入顺序淘汰最旧条目（Map 保持键序）。 */
+export class TranspositionTable {
+  constructor(capacity = TT_CAPACITY) {
+    this.capacity = capacity;
+    this.map = new Map();
+  }
+
+  get(key) {
+    const hit = this.map.get(key);
+    if (hit) {
+      // 刷新访问顺序，避免热点条目被提前淘汰
+      this.map.delete(key);
+      this.map.set(key, hit);
+    }
+    return hit;
+  }
+
+  set(key, entry) {
+    if (this.map.size >= this.capacity && !this.map.has(key)) {
+      const oldest = this.map.keys().next().value;
+      this.map.delete(oldest);
+    }
+    this.map.set(key, entry);
+  }
+
+  clear() {
+    this.map.clear();
+  }
+}
+
 /**
  * 搜索入口：返回最佳走法。
  * @param {Array} board 棋盘二维数组
  * @param {1|-1} side 当前行动方
  * @param {number} depth 搜索深度
- * @param {{cache?:Map, onDepth?:Function}} [opts]
+ * @param {{cache?:TranspositionTable|Map, onDepth?:Function}} [opts]
  * @returns {{from:[x,y], to:[x,y], value:number} | null}
  */
 export function searchBest(board, side, depth, opts = {}) {
   const proxy = new Board(board);
   proxy.history = []; // 纯搜索用，不记录真实着法
-  const cache = opts.cache instanceof Map ? opts.cache : new Map();
-  const rootMoves = orderedMoves(proxy.board, side);
+  const cache = opts.cache instanceof TranspositionTable || opts.cache instanceof Map
+    ? opts.cache : new TranspositionTable();
+  const killers = new Map(); // depth -> [from..., to...] 杀手着法
+  const history = {}; // 着法键 -> 历史分
+
+  let rootMoves = orderedMoves(proxy.board, side);
   if (rootMoves.length === 0) return null;
+
+  // 置换表根主变量优先
+  const rootHit = cache.get(hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0));
+  const pv = rootHit?.pv || null;
+  rootMoves.sort((a, b) => moveOrderScore(b, depth, pv, null, history) - moveOrderScore(a, depth, pv, null, history));
 
   let best = null;
   let alpha = -MATE;
   const beta = MATE;
 
   for (const mv of rootMoves) {
-    const [fx, fy] = mv.from;
-    const [tx, ty] = mv.to;
-    proxy.move(fx, fy, tx, ty);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache);
+    proxy.move(...mv.from, ...mv.to);
+    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null);
     proxy.undo();
     if (val > alpha) {
       alpha = val;
@@ -145,12 +191,14 @@ export function searchBest(board, side, depth, opts = {}) {
 
 /**
  * Negamax + Alpha-Beta。返回值为当前行动方视角的评分（越大越优）。
- * 置换表按 bound flag 复用：仅当缓存为精确值，或边界方向与当前 alpha/beta 一致时才直接采用。
+ * 置换表按 bound flag 复用；杀手着法/历史启发改善走法顺序；重复局面判和；吃子延伸一层。
  */
-function negamax(proxy, side, depth, alpha, beta, cache) {
+function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, pvMove) {
+  // 三次重复判和
+  if (proxy.repetitionCount() >= 3) return DRAW;
+
   if (depth === 0) {
-    // 以行动方视角返回估值
-    return side === 1 ? evaluate(proxy.board) : -evaluate(proxy.board);
+    return quiescence(proxy, side, alpha, beta, cache, killers, history, ply);
   }
 
   const key = hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0);
@@ -161,26 +209,64 @@ function negamax(proxy, side, depth, alpha, beta, cache) {
     if (hit.flag === FLAG_UPPER && hit.value <= alpha) return hit.value;
   }
 
-  const moves = orderedMoves(proxy.board, side);
+  let moves = orderedMoves(proxy.board, side);
   if (moves.length === 0) return -MATE + depth; // 被将死/困毙，越深越不利（拖延）
+
+  const killer = killers.get(depth) || null;
+  moves.sort((a, b) => moveOrderScore(b, depth, hit?.pv, killer, history) - moveOrderScore(a, depth, hit?.pv, killer, history));
 
   const alphaOrig = alpha;
   let best = -MATE;
+  let bestMove = null;
+
   for (const mv of moves) {
-    proxy.move(mv.from[0], mv.from[1], mv.to[0], mv.to[1]);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache);
+    proxy.move(...mv.from, ...mv.to);
+    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, ply + 1, null);
     proxy.undo();
-    if (val > best) best = val;
+    if (val > best) {
+      best = val;
+      bestMove = mv;
+    }
     if (best > alpha) alpha = best;
-    if (alpha >= beta) break; // Beta 剪枝
+    if (alpha >= beta) {
+      // 杀手着法：非吃子的 beta 剪枝好着，记入当前深度
+      if (!mv.captured) killers.set(depth, [...mv.from, ...mv.to]);
+      // 历史启发：剪枝着法加分
+      if (!mv.captured) {
+        const hkey = `${mv.from[0]},${mv.from[1]},${mv.to[0]},${mv.to[1]}`;
+        history[hkey] = (history[hkey] || 0) + HISTORY_BASE * depth;
+      }
+      break;
+    }
   }
 
-  // 记录边界类型：被剪枝为下界（>= beta），未提升 alpha 为上界，否则精确值
+  // 记录边界类型与主变量着法
   let flag = FLAG_EXACT;
   if (best >= beta) flag = FLAG_LOWER;
   else if (best <= alphaOrig) flag = FLAG_UPPER;
-  cache.set(key, { depth, value: best, flag });
+  cache.set(key, { depth, value: best, flag, pv: bestMove ? [...bestMove.from, ...bestMove.to] : null });
   return best;
+}
+
+/**
+ * 静止搜索：只展开吃子着法，直到无吃子或叶子，避免浅层截断造成的估值抖动。
+ */
+function quiescence(proxy, side, alpha, beta, cache, killers, history, ply) {
+  const stand = side === 1 ? evaluate(proxy.board) : -evaluate(proxy.board);
+  if (stand >= beta) return stand;
+  if (stand > alpha) alpha = stand;
+
+  const captures = orderedMoves(proxy.board, side).filter((m) => m.captured);
+  captures.sort((a, b) => (PIECE_VALUE[b.captured.type] - PIECE_VALUE[a.captured.type]));
+
+  for (const mv of captures) {
+    proxy.move(...mv.from, ...mv.to);
+    const val = -quiescence(proxy, -side, -beta, -alpha, cache, killers, history, ply + 1);
+    proxy.undo();
+    if (val >= beta) return val;
+    if (val > alpha) alpha = val;
+  }
+  return alpha;
 }
 
 /** 局面评分（供提示/展示用，当前行动方视角）。 */

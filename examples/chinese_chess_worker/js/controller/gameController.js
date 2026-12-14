@@ -184,6 +184,11 @@ export class GameController {
    * 胜方 = 刚走完的一方（this.board.turn 此刻为刚走完一方切换前的一方）。
    */
   checkTerminal() {
+    // 三次重复局面判和
+    if (this.board.repetitionCount() >= 3) {
+      this.finish("双方重复走子，判和！");
+      return true;
+    }
     const next = -this.board.turn; // 待走方
     if (this.board.isTerminal(next)) {
       const winner = this.board.turn === 1 ? "红方" : "黑方";

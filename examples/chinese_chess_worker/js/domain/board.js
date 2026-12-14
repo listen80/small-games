@@ -14,6 +14,18 @@ import { legalMoves, isInCheck, findKing } from "./rules.js";
 export const ROWS = 10;
 export const COLS = 9;
 
+/** 局面指纹：逐子拼接坐标与类型，用于重复局面判定。 */
+function boardKey(board) {
+  const parts = [];
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const p = board[y][x];
+      if (p) parts.push(p.key, x, y);
+    }
+  }
+  return parts.join(",");
+}
+
 /** 标准开局布局（红方在下 y=9，黑方在上 y=0）。 */
 export function initialBoard() {
   const board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -67,6 +79,23 @@ export class Board {
     // 每步记录：{ from:[x,y], to:[x,y], moved, captured, turn }
     this.history = [];
     this.turn = 1; // 1 红先，-1 黑后
+    // 局面计数：key -> 出现次数，用于三次重复判和
+    this.repetitions = new Map();
+    this._recordPosition();
+  }
+
+  /** 记录当前局面；返回该局面已出现的次数（含本次）。 */
+  _recordPosition() {
+    const key = boardKey(this.board);
+    const count = (this.repetitions.get(key) || 0) + 1;
+    this.repetitions.set(key, count);
+    return count;
+  }
+
+  /** 当前局面已重复出现次数（1 = 首次出现）。 */
+  repetitionCount() {
+    const key = boardKey(this.board);
+    return this.repetitions.get(key) || 0;
   }
 
   at(x, y) {
@@ -115,6 +144,7 @@ export class Board {
     this.board[fromY][fromX] = null;
     this.board[toY][toX] = moved;
     this.turn = -this.turn;
+    this._recordPosition();
     return { moved, captured, turn: this.turn };
   }
 
@@ -122,6 +152,11 @@ export class Board {
   undo() {
     const last = this.history.pop();
     if (!last) return null;
+    // 撤销当前局面计数
+    const curKey = boardKey(this.board);
+    const curCount = this.repetitions.get(curKey) || 0;
+    if (curCount <= 1) this.repetitions.delete(curKey);
+    else this.repetitions.set(curKey, curCount - 1);
     const [fx, fy] = last.from;
     const [tx, ty] = last.to;
     this.board[fy][fx] = last.moved;
