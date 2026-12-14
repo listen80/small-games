@@ -98,13 +98,16 @@ export class Man extends Group {
         this.vy += this.ay;
         this.y += this.vy;
 
-        // 检测落到平台上
+        // 检测落到平台上：玩家竖直区间与平台厚度发生重叠即接住（横向已由 outLine 排除）
         const lines = this.getEngine().renderRoot.lines;
         for (let i = lines.length - 1; i >= 0; i--) {
           const line = lines[i];
           if (this.outLine(line)) continue;
-          if (this.y > line.y - this.h && this.y + this.h < line.y + line.h) {
-            this.y = line.y - this.h;
+          const top = line.y;
+          const lineBottom = line.y + line.h;
+          const overlap = this.y < lineBottom && this.y + this.h > top;
+          if (overlap) {
+            this.y = top - this.h;
             this.getEngine().renderRoot.playAudio(line.audioKey);
             if (line.type === 'flip') {
               this.jump();

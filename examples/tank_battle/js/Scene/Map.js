@@ -16,6 +16,7 @@ export class MapBlock extends Group {
     this.level = level;
     this.round = level - 1;
     this.map = maps[this.round % maps.length];
+    this.homeDestroyed = false;
   }
 
   onAppear($engine) {
@@ -42,6 +43,16 @@ export class MapBlock extends Group {
         bullet.remove();
       }
     }
+
+    // 胜负结算：基地被毁或玩家全灭 → 失败；敌方全灭 → 胜利
+    if (this.homeDestroyed || this.playerArray.children().length === 0) {
+      this.getEngine().goto("Result", { win: false });
+      return;
+    }
+    if (this.enemyArray.children().length === 0) {
+      this.getEngine().goto("Result", { win: true });
+      return;
+    }
   }
 
   _hitBlock(bullet, block) {
@@ -52,11 +63,12 @@ export class MapBlock extends Group {
       return;
     }
     if (kind === "Home") {
-      // 基地被击中：爆炸 + 移除（胜负结算待接 GameOver 场景）
+      // 基地被击中：爆炸 + 移除，标记失败
       const cell = block.parent().rect();
       this.spawnBoom(cell.x, cell.y, 2, 2);
       bullet.remove();
       block.remove();
+      this.homeDestroyed = true;
       return;
     }
     // 普通砖墙：扣防御，可被摧毁
@@ -129,8 +141,10 @@ export class MapBlock extends Group {
       const block = this._cellBlock(p.x, p.y);
       if (block) return { block };
     }
-    // 坦克命中（玩家/敌方）
-    const tanks = [...this.playerArray.children(), ...this.enemyArray.children()];
+    // 坦克命中：按子弹阵营过滤——玩家子弹(isMy)只打敌方，敌方子弹只打玩家，避免友军互伤
+    const tanks = bullet.isMy
+      ? this.enemyArray.children()
+      : this.playerArray.children();
     for (const t of tanks) {
       if (!t.visible) continue;
       const r = t.bounds();
