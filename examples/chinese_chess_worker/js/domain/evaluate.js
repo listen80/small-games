@@ -119,7 +119,7 @@ const mobKey = (side, x, y) => `${side},${x},${y}`;
  * 增量估值跟踪器：在走子/悔棋时只对发生变化的棋子做差分，避免每个叶子重扫全盘。
  *
  * 可增量的项：子力、PSQ、过河兵/中路兵、中路棋子、双仕双相计数、机动格数。
- * 机动仅按「移动子自身」更新，忽略挡子变化对邻车/邻炮线路的间接影响（近似，偏差很小）。
+ * 走子后按兵种刷新线路/腿位/落点受影响的邻接车炮马兵机动；
  * 被将军惩罚依赖全局攻击关系，无法廉价增量，仍在叶子由 `leafScore` 全量判定。
  */
 export class EvalTracker {
@@ -181,7 +181,8 @@ export class EvalTracker {
 
   /**
    * 刷新挡子变化可能影响到的邻接棋子机动：
-   * 车/炮取与起止格同行或同列者；马取腿位（相邻一格）受影响者。
+   * 车/炮取与起止格同行或同列者；马取腿位（相邻一格）与马步落点；
+   * 兵取前方一格与过河后左右邻格。
    */
   _refreshNeighbors(board, squares) {
     for (let y = 0; y < ROWS; y++) {
@@ -192,7 +193,17 @@ export class EvalTracker {
         if (p.type === "c" || p.type === "p") {
           affected = squares.some(([sx, sy]) => sy === y || sx === x);
         } else if (p.type === "m") {
-          affected = squares.some(([sx, sy]) => Math.abs(sx - x) + Math.abs(sy - y) === 1);
+          affected = squares.some(([sx, sy]) => {
+            const dx = Math.abs(sx - x);
+            const dy = Math.abs(sy - y);
+            const leg = dx + dy === 1;
+            const dest = (dx === 2 && dy === 1) || (dx === 1 && dy === 2);
+            return leg || dest;
+          });
+        } else if (p.type === "z") {
+          const fwd = p.side === 1 ? -1 : 1;
+          affected = squares.some(([sx, sy]) =>
+            (sy === y + fwd && sx === x) || (sy === y && Math.abs(sx - x) === 1));
         } else {
           continue;
         }
