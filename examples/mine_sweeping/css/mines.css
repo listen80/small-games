@@ -228,3 +228,131 @@ li {
 	0% { transform: rotate(0deg); }
 	100% { transform: rotate(360deg); }
 }
+
+/* 难度选择面板 */
+#level {
+	position: fixed;
+	left: 0;
+	right: 0;
+	top: 0;
+	bottom: 0;
+	z-index: 9998;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(160deg, #2b35a8 0%, #3f48de 55%, #7abcff 100%);
+	transition: opacity .5s ease;
+}
+#level.hide {
+	opacity: 0;
+	pointer-events: none;
+}
+.level-box {
+	width: 320px;
+	padding: 28px 26px;
+	border-radius: 14px;
+	background-color: rgba(255, 255, 255, .96);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .25);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.level-title {
+	color: #2b35a8;
+	font-size: 22px;
+	font-weight: bold;
+	letter-spacing: 4px;
+	text-indent: 4px;
+	margin-bottom: 18px;
+}
+.presets {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	gap: 10px;
+	margin-bottom: 18px;
+}
+.preset {
+	height: 38px;
+	border: 1px solid #d5d9f5;
+	border-radius: 8px;
+	background-color: #fff;
+	color: #3f48de;
+	font-size: 14px;
+	cursor: pointer;
+}
+.preset.active,
+.preset:active {
+	background-color: rgba(63, 72, 222, .9);
+	color: #fff;
+	border-color: rgba(63, 72, 222, .9);
+}
+.custom {
+	width: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+.field {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.field label {
+	width: 56px;
+	color: #333;
+	font-size: 14px;
+	text-align: left;
+}
+.field button {
+	width: 30px;
+	height: 30px;
+	border: 1px solid #d5d9f5;
+	border-radius: 6px;
+	background-color: #fff;
+	color: #3f48de;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+.field button:active {
+	background-color: rgba(63, 72, 222, .15);
+}
+.field .num {
+	min-width: 48px;
+	text-align: center;
+	font-size: 16px;
+	font-weight: bold;
+	color: #222;
+	font-variant-numeric: tabular-nums;
+}
+.level-tip {
+	min-height: 18px;
+	font-size: 12px;
+	margin-bottom: 12px;
+}
+.level-tip.ok {
+	color: #2a9d5c;
+}
+.level-tip.err {
+	color: #d94343;
+}
+#level-start {
+	width: 100%;
+	height: 40px;
+	border: none;
+	border-radius: 8px;
+	background-color: rgba(63, 72, 222, .9);
+	color: #fff;
+	font-size: 16px;
+	letter-spacing: 2px;
+	cursor: pointer;
+}
+#level-start:active {
+	transform: translateY(1px);
+}
+#level-start:disabled {
+	background-color: rgba(63, 72, 222, .35);
+	cursor: not-allowed;
+}

@@ -19,6 +19,38 @@
       <div class="loading-tip">点击任意处跳过</div>
     </div>
   </div>
+  <div id="level">
+    <div class="level-box">
+      <div class="level-title">选择难度</div>
+      <div class="presets">
+        <button class="preset" data-w="9" data-h="9" data-m="10">初级 9×9 · 10雷</button>
+        <button class="preset" data-w="16" data-h="16" data-m="40">中级 16×16 · 40雷</button>
+        <button class="preset" data-w="30" data-h="16" data-m="90">高级 30×16 · 90雷</button>
+      </div>
+      <div class="custom">
+        <div class="field">
+          <label>宽度</label>
+          <button class="dec" data-key="width">−</button>
+          <span class="num" id="val-width">40</span>
+          <button class="inc" data-key="width">＋</button>
+        </div>
+        <div class="field">
+          <label>高度</label>
+          <button class="dec" data-key="height">−</button>
+          <span class="num" id="val-height">20</span>
+          <button class="inc" data-key="height">＋</button>
+        </div>
+        <div class="field">
+          <label>雷数</label>
+          <button class="dec" data-key="mines">−</button>
+          <span class="num" id="val-mines">140</span>
+          <button class="inc" data-key="mines">＋</button>
+        </div>
+      </div>
+      <div class="level-tip" id="level-tip"></div>
+      <button id="level-start">开始游戏</button>
+    </div>
+  </div>
   <div id="start">开始</div>
   <div id="game"></div>
   <div id="win">

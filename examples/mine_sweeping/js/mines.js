@@ -15,6 +15,20 @@
 
 	var MIN_LOAD_TIME = 600;
 
+	var LIMITS = {
+		width: { min: 9, max: 40 },
+		height: { min: 9, max: 24 },
+		mineMinDensity: 0.08,
+		mineMaxDensity: 0.35,
+		mineSafe: 9
+	}
+
+	var levelConfig = {
+		width: 40,
+		height: 20,
+		mines: 140
+	}
+
 	var game_arr = [];
 	var gameStatus = 0;
 	var w, h, mines, flags, space, isFirst, initStatus;
@@ -166,6 +180,30 @@
 			getMines(y - 1, x) +
 			getMines(y + 1, x);
 		return count;
+	}
+
+	function mineBounds(w, h) {
+		var total = w * h;
+		var min = Math.max(1, Math.ceil(total * LIMITS.mineMinDensity));
+		var max = Math.min(total - LIMITS.mineSafe, Math.floor(total * LIMITS.mineMaxDensity));
+		return { min: min, max: max, total: total };
+	}
+
+	function validateLevel(cfg) {
+		if (cfg.width < LIMITS.width.min || cfg.width > LIMITS.width.max) {
+			return { ok: false, reason: '宽度需在 ' + LIMITS.width.min + ' ~ ' + LIMITS.width.max + ' 之间' };
+		}
+		if (cfg.height < LIMITS.height.min || cfg.height > LIMITS.height.max) {
+			return { ok: false, reason: '高度需在 ' + LIMITS.height.min + ' ~ ' + LIMITS.height.max + ' 之间' };
+		}
+		var b = mineBounds(cfg.width, cfg.height);
+		if (cfg.mines < b.min) {
+			return { ok: false, reason: '雷数至少 ' + b.min + ' 颗（雷太少会太简单）' };
+		}
+		if (cfg.mines > b.max) {
+			return { ok: false, reason: '雷数至多 ' + b.max + ' 颗（雷太多会太密集）' };
+		}
+		return { ok: true, reason: '' };
 	}
 
 	function setInfo() {
@@ -346,6 +384,88 @@
 		}
 	}
 
+	function bindLevel() {
+		var levelEl = document.querySelector('#level');
+		var startBtn = document.querySelector('#level-start');
+		var tip = document.querySelector('#level-tip');
+
+		function refresh() {
+			document.querySelector('#val-width').textContent = levelConfig.width;
+			document.querySelector('#val-height').textContent = levelConfig.height;
+			document.querySelector('#val-mines').textContent = levelConfig.mines;
+
+			var presetBtns = document.querySelectorAll('.preset');
+			for (var p = 0; p < presetBtns.length; p++) {
+				var btn = presetBtns[p];
+				var on = +btn.dataset.w === levelConfig.width &&
+					+btn.dataset.h === levelConfig.height &&
+					+btn.dataset.m === levelConfig.mines;
+				if (on) {
+					btn.classList.add('active');
+				} else {
+					btn.classList.remove('active');
+				}
+			}
+
+			var v = validateLevel(levelConfig);
+			if (v.ok) {
+				var density = Math.round(levelConfig.mines / (levelConfig.width * levelConfig.height) * 100);
+				tip.className = 'level-tip ok';
+				tip.textContent = '共 ' + (levelConfig.width * levelConfig.height) + ' 格，雷密度 ' + density + '%';
+				startBtn.disabled = false;
+			} else {
+				tip.className = 'level-tip err';
+				tip.textContent = v.reason;
+				startBtn.disabled = true;
+			}
+		}
+
+		function clampMines() {
+			var b = mineBounds(levelConfig.width, levelConfig.height);
+			if (levelConfig.mines < b.min) levelConfig.mines = b.min;
+			if (levelConfig.mines > b.max) levelConfig.mines = b.max;
+		}
+
+		var presetBtns = document.querySelectorAll('.preset');
+		for (var p = 0; p < presetBtns.length; p++) {
+			presetBtns[p].onclick = function() {
+				levelConfig.width = +this.dataset.w;
+				levelConfig.height = +this.dataset.h;
+				levelConfig.mines = +this.dataset.m;
+				refresh();
+			};
+		}
+
+		var stepBtns = document.querySelectorAll('.field .inc, .field .dec');
+		for (var s = 0; s < stepBtns.length; s++) {
+			stepBtns[s].onclick = function() {
+				var key = this.dataset.key;
+				var step = this.classList.contains('inc') ? 1 : -1;
+				if (key === 'mines') {
+					var b = mineBounds(levelConfig.width, levelConfig.height);
+					levelConfig.mines = Math.max(b.min, Math.min(b.max, levelConfig.mines + step));
+				} else {
+					var lim = LIMITS[key];
+					levelConfig[key] = Math.max(lim.min, Math.min(lim.max, levelConfig[key] + step));
+					clampMines();
+				}
+				refresh();
+			};
+		}
+
+		startBtn.onclick = function() {
+			var v = validateLevel(levelConfig);
+			if (!v.ok) return;
+			levelEl.classList.add('hide');
+			setTimeout(function() {
+				levelEl.style.display = 'none';
+			}, 500);
+			start(levelConfig);
+		};
+
+		refresh();
+	}
+
 	function bindDom() {
 
 		document.querySelector('#win').onclick = function(){
@@ -434,7 +554,7 @@
 				setTimeout(function() {
 					loading.style.display = 'none';
 				}, 500);
-				start();
+				bindLevel();
 			}, wait);
 		}
 
