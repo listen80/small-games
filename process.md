@@ -349,6 +349,14 @@ tank_battle/
 - **无障碍**：文末 `@media (prefers-reduced-motion: reduce)` 将动画与过渡时长压到 0.01ms、动画只跑一遍。
 - **实测**：面板 / Loading / 棋盘 / 翻开态逐帧截图核对，背景与格子对比清晰；81 格 stagger 延迟生效；点开数字格白底扁平正常；控制台无 error；`node --check` 通过。
 
+### mine_sweeping 移动端适配与可访问性（frontend-visual-skills）（2026-12-14）
+- **Skill**：克隆 `Alejo12G/frontend-visual-skills` 到 `C:\Users\Administrator\Doubao\skills\frontend-visual-skills`；采用其中 `web-design-guidelines`（Vercel Web Interface Guidelines）规范，辅以 `better-ui/surfaces`（同心圆圆角、深色白描边 ring、分层阴影）。
+- **HTML**：补 `viewport`（`viewport-fit=cover`，不禁缩放）、`theme-color`、`description`、`lang=zh-CN`；步进按钮补 `aria-label` 与 `label for` 关联；`#start` 由 div 改为 `<button>`；结果图补 `alt`；提示条 `aria-live="polite"`；标题改 `h1/h2` 语义层级。
+- **CSS**：深色 `color-scheme: dark`；触摸优化 `touch-action: manipulation`、`-webkit-tap-highlight-color: transparent`、格子禁文本选中；补 `:focus-visible` 焦点环；小屏格子断点（≤1300px 24px、≤640px 26px），面板宽度 `min(320px, 100vw-32px)`；安全区 `env(safe-area-inset-*)`；遮罩 `overscroll-behavior: contain`；卡片白描边与圆角对齐；标题 `text-wrap: balance`。
+- **手机访问**：静态服务监听 `0.0.0.0:8080`，内网 `http://192.168.0.103:8080/examples/mine_sweeping/`；新增专用网络入站防火墙规则放行 TCP 8080。
+- **实测**：CDP 模拟 375×812 手机视口，面板自适应无横向溢出、9×9 棋盘居中；桌面面板/棋盘/翻开态回归正常；控制台无 error；`node --check` 通过。
+- **提交**：`e295f9c` style(mine_sweeping): 移动端适配与可访问性优化，已推送 `origin/main`。
+
 ### chinese_chess_worker 重构：ES Module 分层 + DOM 交互 + 移动端 + AI 优化（2026-12-14）
 - **定位**：明确不接自研 Canvas 引擎，独立 DOM 实现；清理旧 `js/Chess`、`js/GUI`、`index.js`、534 行 `cache.js` 开局缓存与手写 Worker。
 - **分层**：
