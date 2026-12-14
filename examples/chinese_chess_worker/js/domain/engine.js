@@ -28,6 +28,34 @@ const TT_CAPACITY = 40000;
 // 历史启发加分基数（按深度衰减）
 const HISTORY_BASE = 10000;
 
+// 搜索被时限/节点上限中止时抛出；根层捕获后回退到上一完成层
+class SearchAbort extends Error {
+  constructor() { super("search budget exceeded"); this.name = "SearchAbort"; }
+}
+
+/** 构造搜索预算：timeMs=0 表示不限时；nodeLimit=0 表示不限节点。 */
+function makeBudget(opts) {
+  return {
+    nodes: 0,
+    deadline: opts.timeMs ? Date.now() + opts.timeMs : 0,
+    nodeLimit: opts.nodeLimit || 0,
+    stopped: false,
+  };
+}
+
+/** 节点计数与护栏检查；超限抛 SearchAbort。Date.now 开销很小，逐节点比对截止时间。 */
+function checkBudget(budget) {
+  if (budget.stopped) return;
+  if (budget.nodeLimit && budget.nodes >= budget.nodeLimit) {
+    budget.stopped = true;
+    throw new SearchAbort();
+  }
+  if (budget.deadline && Date.now() > budget.deadline) {
+    budget.stopped = true;
+    throw new SearchAbort();
+  }
+}
+
 /** 简单确定性伪随机生成器，用于 Zobrist 键。 */
 function makeZobrist() {
   const rnd = (() => {
@@ -140,7 +168,7 @@ export class TranspositionTable {
  * 根层搜索：在给定深度下遍历全部根着法，返回该层最佳着法。
  * 置换表 / 杀手表 / 历史启发在各迭代层之间复用；pvMove 为上一层主变量，优先排序。
  */
-function searchRoot(proxy, side, depth, cache, killers, history, tracker, pvMove) {
+function searchRoot(proxy, side, depth, cache, killers, history, tracker, pvMove, budget) {
   let moves = orderedMoves(proxy.board, side);
   if (moves.length === 0) return null;
   moves.sort((a, b) => moveOrderScore(b, depth, pvMove, null, history) - moveOrderScore(a, depth, pvMove, null, history));
@@ -152,7 +180,15 @@ function searchRoot(proxy, side, depth, cache, killers, history, tracker, pvMove
   for (const mv of moves) {
     const rec = proxy.move(...mv.from, ...mv.to);
     if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null, tracker);
+    let val;
+    try {
+      val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, 0, null, tracker, budget);
+    } catch (e) {
+      // 中止前先把这一步落子与跟踪器回滚，再向上抛
+      const last = proxy.undo();
+      if (last) tracker.onUndo(last, proxy.board);
+      throw e;
+    }
     const last = proxy.undo();
     if (last) tracker.onUndo(last, proxy.board);
     if (val > alpha) {
@@ -172,7 +208,7 @@ function searchRoot(proxy, side, depth, cache, killers, history, tracker, pvMove
  * @param {Array} board 棋盘二维数组
  * @param {1|-1} side 当前行动方
  * @param {number} maxDepth 搜索深度上限
- * @param {{cache?:TranspositionTable|Map}} [opts]
+ * @param {{cache?:TranspositionTable|Map, timeMs?:number, nodeLimit?:number}} [opts]
  * @returns {{from:[x,y], to:[x,y], value:number} | null}
  */
 export function searchBest(board, side, maxDepth, opts = {}) {
@@ -183,17 +219,31 @@ export function searchBest(board, side, maxDepth, opts = {}) {
     ? opts.cache : new TranspositionTable();
   const killers = new Map(); // depth -> [from..., to...] 杀手着法
   const history = {}; // 着法键 -> 历史分
+  const budget = makeBudget(opts);
 
   let best = null;
   let pv = null; // 上一层主变量着法，供下一层优先排序
   const top = Math.max(1, maxDepth | 0);
 
   for (let d = 1; d <= top; d++) {
-    const layerBest = searchRoot(proxy, side, d, cache, killers, history, tracker, pv);
+    let layerBest = null;
+    try {
+      layerBest = searchRoot(proxy, side, d, cache, killers, history, tracker, pv, budget);
+    } catch (e) {
+      if (e instanceof SearchAbort) break; // 未完成层丢弃，保留上一层 best
+      throw e;
+    }
     if (layerBest) {
       best = layerBest;
       pv = [...layerBest.from, ...layerBest.to];
     }
+    if (budget.stopped) break;
+  }
+
+  // 预算太紧连第一层都未完成时，兜底返回第一个合法根着法，避免空结果
+  if (!best) {
+    const any = orderedMoves(proxy.board, side)[0];
+    if (any) best = { from: any.from, to: any.to, value: 0 };
   }
   return best;
 }
@@ -202,12 +252,15 @@ export function searchBest(board, side, maxDepth, opts = {}) {
  * Negamax + Alpha-Beta。返回值为当前行动方视角的评分（越大越优）。
  * 置换表按 bound flag 复用；杀手着法/历史启发改善走法顺序；重复局面判和；吃子延伸一层。
  */
-function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, pvMove, tracker) {
+function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, pvMove, tracker, budget) {
+  budget.nodes++;
+  checkBudget(budget);
+
   // 三次重复判和
   if (proxy.repetitionCount() >= 3) return DRAW;
 
   if (depth === 0) {
-    return quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker);
+    return quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker, budget);
   }
 
   const key = hashBoard(proxy.board) ^ (side === 1 ? sideKey : 0);
@@ -229,9 +282,17 @@ function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, 
   let bestMove = null;
 
   for (const mv of moves) {
+    checkBudget(budget);
     const rec = proxy.move(...mv.from, ...mv.to);
     if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
-    const val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, ply + 1, null, tracker);
+    let val;
+    try {
+      val = -negamax(proxy, -side, depth - 1, -beta, -alpha, cache, killers, history, ply + 1, null, tracker, budget);
+    } catch (e) {
+      const last = proxy.undo();
+      if (last) tracker.onUndo(last, proxy.board);
+      throw e;
+    }
     const last = proxy.undo();
     if (last) tracker.onUndo(last, proxy.board);
     if (val > best) {
@@ -262,7 +323,8 @@ function negamax(proxy, side, depth, alpha, beta, cache, killers, history, ply, 
 /**
  * 静止搜索：只展开吃子着法，直到无吃子或叶子，避免浅层截断造成的估值抖动。
  */
-function quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker) {
+function quiescence(proxy, side, alpha, beta, cache, killers, history, ply, tracker, budget) {
+  checkBudget(budget);
   const stand = side === 1 ? leafScore(proxy.board, tracker) : -leafScore(proxy.board, tracker);
   if (stand >= beta) return stand;
   if (stand > alpha) alpha = stand;
@@ -271,9 +333,17 @@ function quiescence(proxy, side, alpha, beta, cache, killers, history, ply, trac
   captures.sort((a, b) => (PIECE_VALUE[b.captured.type] - PIECE_VALUE[a.captured.type]));
 
   for (const mv of captures) {
+    checkBudget(budget);
     const rec = proxy.move(...mv.from, ...mv.to);
     if (rec) tracker.onMove(rec, proxy.board, mv.from, mv.to);
-    const val = -quiescence(proxy, -side, -beta, -alpha, cache, killers, history, ply + 1, tracker);
+    let val;
+    try {
+      val = -quiescence(proxy, -side, -beta, -alpha, cache, killers, history, ply + 1, tracker, budget);
+    } catch (e) {
+      const last = proxy.undo();
+      if (last) tracker.onUndo(last, proxy.board);
+      throw e;
+    }
     const last = proxy.undo();
     if (last) tracker.onUndo(last, proxy.board);
     if (val >= beta) return val;

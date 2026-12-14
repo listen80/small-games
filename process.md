@@ -432,3 +432,8 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **原理**：`searchBest` 原直接跑固定深度；改为从深度 1 逐层推进到 maxDepth，上一层最优着法(PV)作为下一层头号候选预热排序，置换表/杀手表/历史启发跨层复用。浅层节点代价极小，却改善深层走法顺序、提升剪枝率；结构上支持随时回退到已完成的最深层（为时限护栏打底）。
 - **实现**：抽出 `searchRoot` 根层遍历函数；`searchBest` 循环 1..maxDepth，逐层取 best 并更新 pv；negamax/静止搜索/置换表逻辑不变。
 - **复核**：`node --check` 通过；开局最佳着法与改造前一致（红车 (0,9)→(0,7)，价值 14）；depth2 21 步终局、depth3 24 步自对弈零非法、无死循环；depth3 冷搜首手约 1000ms（含深度 1/2 浅层开销，时限护栏接入后浅层即为可回退结果）。
+
+### chinese_chess_worker 第七批：搜索时限/节点护栏（2026-12-14）
+- **原理**：迭代加深每层是可独立回退的完整结果。共享预算对象统计节点数与截止时间，negamax/静止搜索在入口与走法循环内复查，超限抛 `SearchAbort`；根层捕获后丢弃未完成层，保留上一层 best；若预算过紧连第一层都未完成，兜底首个合法根着法。
+- **实现**：`makeBudget`/`checkBudget`；`searchBest` 透传 `timeMs`/`nodeLimit`；中止路径在每一层 try/catch 中先 `undo` 落子并 `tracker.onUndo` 回滚增量估值，再向上抛，保证代理棋盘与跟踪器不被污染。默认不限时不限节点，行为不变。
+- **复核**：`node --check` 通过；depth2 21 步、depth3 20 步自对弈零非法；`nodeLimit=200` 与 `timeMs=1` 均在毫秒级返回合法着法（1.7ms），无卡死、无空结果。
