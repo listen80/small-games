@@ -466,3 +466,11 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **键盘/无障碍**：格子 `tabindex=0`、`role=button`、`aria-label`；`Enter/Space` 翻开、`F` 插旗；首击布雷逻辑抽为 `prepareFirst` 供鼠标与键盘共用。
 - **代码清理**：`createDom` 删除永不执行的死分支并修正属性名；`dblclick` 局部遮蔽变量 `flags` 改名 `neighborFlags`；`searchBoom` 由递归 `setTimeout` 链改为 BFS 队列一次性全盘暴露雷格；数字/旗帜/雷格背景图统一 `background-size:contain` 居中，避免窄屏拉伸变形。
 - **复核**：`node --check` 通过；浏览器实测面板/预设/自定义校验、空白同步扩散、数字单翻、右键与触屏插旗计数、双击快开、胜利（safeLeft=0 弹 win）、失败（雷全显弹 lose）、重开、菜单返回、手机横滑、键盘操作均正常，控制台无 JS 报错。
+
+### mine_sweeping：移动端棋盘自适应与遮挡修复（2026-12-14）
+- **问题**：手机视口（375px）下格子原为固定 26px，30 列宽约 780px，右侧约 45% 格子被裁到视口外；盒模型未设 `border-box`，边框额外撑大格子；背景只挂在 body（宽=视口），横滑溢出区露白。
+- **自适应尺寸**：新增 `fitCell()`，按列数与视口可用宽（`innerWidth - 40`）计算格子边长并写入 CSS 变量 `--cell`；手机区间 18~30px、桌面 24~40px，`start()` 末尾与 `window resize` 时重算。`li` 宽高改走 `var(--cell,26px)`，删除三档固定尺寸媒体查询。
+- **盒模型与背景**：全局 `box-sizing:border-box`，格子宽高含 1px 边框、尺寸精确；渐变背景兜底上移到 `html`，棋盘卡片底色改为半透明深蓝，横滑区不再露白。
+- **HUD 收紧**：窄屏下按钮/数值高度 32px、字号 13px、间距 8px，一行放下五枚控件，不与棋盘挤压遮挡。
+- **口径统一**：min/max 区间只由 JS 维护，删除未被消费的 CSS `--cell-min/--cell-max` 变量，避免两套来源漂移。
+- **复核**：`node --check` 通过；手机 375 视口实测初级 9×9（30px/270px 不滚）、中级 16×16（20px/320px 不滚）、高级 30×16（18px/540px 横滑兜底）；桌面 1383 宽三档均 40px 不滚；首击扩散、插旗计数、模式态、重开、菜单返回、resize 重算均正常，控制台无 JS 报错。

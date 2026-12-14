@@ -63,6 +63,18 @@
 		setInfo();
 		createDom();
 		createArr();
+		fitCell();
+	}
+
+	/* 按列数与视口宽度自适应格子尺寸，窄屏贴合、宽盘保留横滑兜底 */
+	function fitCell() {
+		if(!game) return;
+		var avail = Math.max(240, window.innerWidth - 40);
+		var isMobile = avail <= 640;
+		var min = isMobile ? 18 : 24;
+		var max = isMobile ? 30 : 40;
+		var cell = Math.min(max, Math.max(min, Math.floor(avail / w)));
+		game.style.setProperty('--cell', cell + 'px');
 	}
 
 	function setConfig(_config) {
@@ -542,6 +554,7 @@
 		}
 
 		game = document.querySelector('#game');
+		window.addEventListener('resize', fitCell);
 
 		function targetCell(event) {
 			var target = event.target;

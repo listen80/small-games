@@ -1,9 +1,12 @@
 * {
 	padding: 0;
 	margin: 0;
+	box-sizing: border-box;
 }
 html {
 	color-scheme: dark;
+	min-height: 100%;
+	background: #141a3d linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
 }
 body {
 	min-height: 100vh;
@@ -49,7 +52,7 @@ button:focus-visible,
 	display: inline-block;
 	padding: 14px;
 	border-radius: 16px;
-	background: rgba(255, 255, 255, .08);
+	background: rgba(20, 26, 61, .55);
 	box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
 	backdrop-filter: blur(8px);
 }
@@ -73,8 +76,8 @@ li {
 	border: 1px solid rgba(255, 255, 255, .28);
 	display: inline-block;
 	vertical-align: top;
-	width: 40px;
-	height: 40px;
+	width: var(--cell, 26px);
+	height: var(--cell, 26px);
 	list-style-type: none;
 	background: linear-gradient(145deg, #7c86f5, #525de6);
 	background-size: 100% 100%;
@@ -96,24 +99,6 @@ li:active {
 	transform: scale(.96);
 }
 
-@media screen and (max-width: 1800px){
-	li {
-		width: 30px;
-		height: 30px;
-	}
-}
-@media screen and (max-width: 1300px){
-	li {
-		width: 24px;
-		height: 24px;
-	}
-}
-@media screen and (max-width: 640px){
-	li {
-		width: 26px;
-		height: 26px;
-	}
-}
 .mine {
 	background-image: url(../images/mine.jpg);
 	animation: bigger 400ms ease 1;
@@ -182,17 +167,17 @@ li.flag, li.mine, li.mine_wrong, li.mine_right {
 	align-items: center;
 	justify-content: center;
 	flex-wrap: wrap;
-	gap: 10px;
-	margin: 14px auto;
+	gap: 8px;
+	margin: 10px auto;
 	padding: 0 12px;
 }
 .hud button {
-	height: 33px;
-	padding: 0 14px;
+	height: 32px;
+	padding: 0 12px;
 	border-radius: 8px;
 	background-color: rgba(63, 72, 222, .9);
 	color: #fff;
-	font-size: 14px;
+	font-size: 13px;
 	cursor: pointer;
 	transition: transform 100ms ease, box-shadow 150ms ease, background-color .15s ease;
 }
@@ -206,14 +191,14 @@ li.flag, li.mine, li.mine_wrong, li.mine_right {
 	background-color: rgba(217, 67, 67, .92);
 }
 .hud .hud-num {
-	min-width: 56px;
-	height: 33px;
-	line-height: 33px;
+	min-width: 50px;
+	height: 32px;
+	line-height: 32px;
 	padding: 0 10px;
 	border-radius: 8px;
 	background-color: rgba(255, 255, 255, .12);
 	color: #fff;
-	font-size: 14px;
+	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 }
 #start.colorful {
