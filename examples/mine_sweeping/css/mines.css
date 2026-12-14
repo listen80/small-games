@@ -2,12 +2,21 @@
 	padding: 0;
 	margin: 0;
 }
+html {
+	color-scheme: dark;
+}
 body {
 	min-height: 100vh;
 	font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
 	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
 	background-size: 300% 300%;
 	animation: gradientFlow 6s ease infinite;
+	text-align: center;
+	overflow-x: hidden;
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+	-webkit-font-smoothing: antialiased;
 }
 /* 光线扫过氛围层（11.6 Light Sweep） */
 body::before {
@@ -24,11 +33,22 @@ body::before {
 	position: relative;
 	z-index: 1;
 }
-.game {
+button {
+	font: inherit;
 	border: none;
+	background: none;
+	padding: 0;
+}
+button:focus-visible,
+#start:focus-visible {
+	outline: 2px solid #7abcff;
+	outline-offset: 2px;
+}
+.game {
+	border: 1px solid rgba(255, 255, 255, .12);
 	display: inline-block;
 	padding: 14px;
-	border-radius: 14px;
+	border-radius: 16px;
 	background: rgba(255, 255, 255, .08);
 	box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
 	backdrop-filter: blur(8px);
@@ -51,6 +71,9 @@ li {
 	transition: transform 100ms ease, filter 150ms ease, box-shadow 150ms ease;
 	animation: cellIn 250ms ease both;
 	animation-delay: var(--d, 0ms);
+	-webkit-user-select: none;
+	user-select: none;
+	touch-action: manipulation;
 }
 li:hover {
 	filter: brightness(1.12);
@@ -67,8 +90,14 @@ li:active {
 }
 @media screen and (max-width: 1300px){
 	li {
-		width: 20px;
-		height: 20px;
+		width: 24px;
+		height: 24px;
+	}
+}
+@media screen and (max-width: 640px){
+	li {
+		width: 26px;
+		height: 26px;
 	}
 }
 .mine {
@@ -201,6 +230,7 @@ li:active {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	overscroll-behavior: contain;
 	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
 	background-size: 300% 300%;
 	animation: gradientFlow 6s ease infinite;
@@ -240,6 +270,7 @@ li:active {
 	font-weight: bold;
 	letter-spacing: 8px;
 	text-indent: 8px;
+	text-wrap: balance;
 }
 .loading-bar {
 	margin-top: 18px;
@@ -301,6 +332,7 @@ li:active {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	overscroll-behavior: contain;
 	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
 	background-size: 300% 300%;
 	animation: gradientFlow 6s ease infinite;
@@ -311,11 +343,12 @@ li:active {
 	pointer-events: none;
 }
 .level-box {
-	width: 320px;
+	width: min(320px, calc(100vw - 32px));
 	padding: 28px 26px;
-	border-radius: 14px;
+	border-radius: 18px;
 	background-color: rgba(255, 255, 255, .96);
-	box-shadow: 0 12px 40px rgba(0, 0, 0, .25);
+	border: 1px solid rgba(255, 255, 255, .14);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -328,6 +361,7 @@ li:active {
 	letter-spacing: 4px;
 	text-indent: 4px;
 	margin-bottom: 18px;
+	text-wrap: balance;
 }
 .presets {
 	display: flex;
