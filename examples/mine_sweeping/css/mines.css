@@ -2,24 +2,61 @@
 	padding: 0;
 	margin: 0;
 }
+body {
+	min-height: 100vh;
+	font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
+	background-size: 300% 300%;
+	animation: gradientFlow 6s ease infinite;
+}
+/* 光线扫过氛围层（11.6 Light Sweep） */
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%);
+	background-size: 250% 100%;
+	animation: sweep 3.5s linear infinite;
+}
+#start, #game, #level-start, .presets, .custom {
+	position: relative;
+	z-index: 1;
+}
 .game {
-	border: 2px solid #eee;
+	border: none;
 	display: inline-block;
+	padding: 14px;
+	border-radius: 14px;
+	background: rgba(255, 255, 255, .08);
+	box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .15);
+	backdrop-filter: blur(8px);
 }
 ul {
 	overflow: hidden;
 	white-space: nowrap;
 }
 li {
-	border: 1px solid #eee;
+	border: 1px solid rgba(255, 255, 255, .28);
 	display: inline-block;
 	vertical-align: top;
 	width: 40px;
 	height: 40px;
 	list-style-type: none;
-	background-color: rgba(63, 72, 222, .9);
+	background: linear-gradient(145deg, #7c86f5, #525de6);
 	background-size: 100% 100%;
-	border-radius: 3px;
+	border-radius: 6px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 6px rgba(0, 0, 0, .3);
+	transition: transform 100ms ease, filter 150ms ease, box-shadow 150ms ease;
+	animation: cellIn 250ms ease both;
+	animation-delay: var(--d, 0ms);
+}
+li:hover {
+	filter: brightness(1.12);
+}
+li:active {
+	transform: scale(.96);
 }
 
 @media screen and (max-width: 1800px){
@@ -97,12 +134,16 @@ li {
 	height: 33px;
 	line-height: 33px;
 	display: inline-block;
-	border-radius: 5px;
+	border-radius: 8px;
 	color: white;
 	cursor: pointer;
+	transition: transform 100ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+#start:hover {
+	box-shadow: 0 0 18px rgba(122, 188, 255, .45);
 }
 #start:active {
-	transform: translateY(1px);
+	transform: scale(.96);
 }
 #start.colorful {
 	animation: colorful 1s linear infinite;
@@ -160,7 +201,9 @@ li {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(160deg, #2b35a8 0%, #3f48de 55%, #7abcff 100%);
+	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
+	background-size: 300% 300%;
+	animation: gradientFlow 6s ease infinite;
 	transition: opacity .5s ease;
 }
 #loading.hide {
@@ -171,6 +214,7 @@ li {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	animation: scaleIn 280ms cubic-bezier(.32, .72, 0, 1) both;
 }
 .loading-spinner {
 	width: 56px;
@@ -228,6 +272,23 @@ li {
 	0% { transform: rotate(0deg); }
 	100% { transform: rotate(360deg); }
 }
+@keyframes gradientFlow {
+	0% { background-position: 0% 50%; }
+	50% { background-position: 100% 50%; }
+	100% { background-position: 0% 50%; }
+}
+@keyframes sweep {
+	0% { background-position: 120% 0; }
+	100% { background-position: -120% 0; }
+}
+@keyframes cellIn {
+	from { opacity: 0; transform: scale(.8); }
+	to { opacity: 1; transform: scale(1); }
+}
+@keyframes scaleIn {
+	from { opacity: 0; transform: scale(.95); }
+	to { opacity: 1; transform: scale(1); }
+}
 
 /* 难度选择面板 */
 #level {
@@ -240,7 +301,9 @@ li {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(160deg, #2b35a8 0%, #3f48de 55%, #7abcff 100%);
+	background: linear-gradient(160deg, #141a3d 0%, #1f2a6b 45%, #2f3a9e 100%);
+	background-size: 300% 300%;
+	animation: gradientFlow 6s ease infinite;
 	transition: opacity .5s ease;
 }
 #level.hide {
@@ -256,6 +319,7 @@ li {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
+	animation: scaleIn 280ms cubic-bezier(.32, .72, 0, 1) both;
 }
 .level-title {
 	color: #2b35a8;
@@ -280,12 +344,19 @@ li {
 	color: #3f48de;
 	font-size: 14px;
 	cursor: pointer;
+	transition: transform 100ms ease, box-shadow 150ms ease, background-color .15s ease, color .15s ease;
+}
+.preset:hover {
+	box-shadow: 0 0 14px rgba(122, 188, 255, .4);
 }
 .preset.active,
 .preset:active {
 	background-color: rgba(63, 72, 222, .9);
 	color: #fff;
 	border-color: rgba(63, 72, 222, .9);
+}
+.preset:active {
+	transform: scale(.96);
 }
 .custom {
 	width: 100%;
@@ -315,9 +386,14 @@ li {
 	font-size: 16px;
 	line-height: 1;
 	cursor: pointer;
+	transition: transform 100ms ease, background-color .15s ease;
+}
+.field button:hover {
+	box-shadow: 0 0 10px rgba(122, 188, 255, .35);
 }
 .field button:active {
 	background-color: rgba(63, 72, 222, .15);
+	transform: scale(.94);
 }
 .field .num {
 	min-width: 48px;
@@ -348,11 +424,36 @@ li {
 	font-size: 16px;
 	letter-spacing: 2px;
 	cursor: pointer;
+	transition: transform 100ms ease, box-shadow 150ms ease, background-color .15s ease;
+}
+#level-start:hover:not(:disabled) {
+	box-shadow: 0 0 20px rgba(122, 188, 255, .5);
 }
 #level-start:active {
-	transform: translateY(1px);
+	transform: scale(.96);
 }
 #level-start:disabled {
 	background-color: rgba(63, 72, 222, .35);
 	cursor: not-allowed;
+}
+
+/* 已翻开 / 已标记格子：扁平贴底，不响应悬浮提亮 */
+li.num0, li.num1, li.num2, li.num3, li.num4, li.num5, li.num6, li.num7, li.num8,
+li.flag, li.mine, li.mine_wrong, li.mine_right {
+	box-shadow: none;
+	filter: none;
+}
+li.num0:hover, li.num1:hover, li.num2:hover, li.num3:hover, li.num4:hover,
+li.num5:hover, li.num6:hover, li.num7:hover, li.num8:hover,
+li.flag:hover, li.mine:hover, li.mine_wrong:hover, li.mine_right:hover {
+	filter: none;
+}
+
+/* 无障碍：减弱动效 */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: .01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: .01ms !important;
+	}
 }

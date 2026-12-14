@@ -104,6 +104,7 @@
 					var li = document.createElement('li');
 					li.x = i;
 					li.y = j;
+					li.style.setProperty('--d', (j + i) * 4 + 'ms');
 					ul.appendChild(li);
 				}
 				div.appendChild(ul);
