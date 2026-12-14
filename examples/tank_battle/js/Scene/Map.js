@@ -24,6 +24,7 @@ export class MapBlock extends Group {
     this.createLayers();
     this.createBoard();
     this.createPlayer1P();
+    this.createPlayer2P();
     this.createEnemy();
   }
 
@@ -211,28 +212,44 @@ export class MapBlock extends Group {
 
   createBoard() {
     const map = this.map;
+    // 定位基地（9）锚点，计算其 2×2 覆盖格，避免周边墙体按绘制顺序盖住基地贴图
+    let hx = -1, hy = -1;
+    for (let y = 0; y < map.length; y++) {
+      for (let x = 0; x < map[y].length; x++) {
+        if (map[y][x] === 9) { hx = x; hy = y; break; }
+      }
+      if (hx >= 0) break;
+    }
+    const homeSet = new Set();
+    if (hx >= 0) {
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 2; dx++) homeSet.add((hx + dx) + "," + (hy + dy));
+      }
+    }
+
     for (let y = 0; y < map.length; y++) {
       for (let x = 0; x < map[y].length; x++) {
         const current = new Group();
         current.rect({ x, y });
         this.map2Array.map[y][x] = current;
+        const inHome = homeSet.has(x + "," + y);
 
         switch (map[y][x]) {
           case 1:
           case 8:
-            current.add(new Wall());
+            if (!inHome) current.add(new Wall());
             break;
           case 2:
-            current.add(new Steel());
+            if (!inHome) current.add(new Steel());
             break;
           case 3:
             this.grassArray.add(new Grass(x, y));
             break;
           case 4:
-            current.add(new Water());
+            if (!inHome) current.add(new Water());
             break;
           case 5:
-            current.add(new Ice());
+            if (!inHome) current.add(new Ice());
             break;
           case 9:
             current.add(new Home());
@@ -264,7 +281,7 @@ export class MapBlock extends Group {
   createPlayer2P() {
     const player = new Player(
       "2p",
-      8,
+      17,
       24,
       this.imgs.p2,
       {
