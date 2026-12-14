@@ -2,8 +2,8 @@
  * aiService.js —— AI 调度（controller 与搜索引擎之间的薄封装）
  *
  * 优先把搜索卸载到独立 Worker 后台线程，避免长搜索阻塞主线程交互；
- * 工厂缺失或构造失败时回退主线程同步搜索（包一层 Promise，先让出一帧刷新 UI）。
- * 接口不变：calculate(board, side) → Promise<best>。
+ * Worker 构造失败、运行报错或消息发送失败时，回退主线程同步搜索兜底，
+ * 保证极端情况下仍能出着法。接口不变：calculate(board, side) → Promise<best>。
  *
  * 停止（cancel）：内部代次令牌递增使旧回调失效。Worker 是单线程，同步搜索
  * 跑完前收不到下一条消息，无法靠消息中途打断——因此在途搜索直接 terminate()
@@ -79,9 +79,12 @@ export class AIService {
   calculate(board, side) {
     const token = ++this._token;
     if (this._ensureWorker()) return this._viaWorker(board, side, token);
-    // 主线程同步搜索包一层 Promise，便于 controller 统一异步处理
+    return this._searchMain(board, side, token);
+  }
+
+  /** 主线程同步搜索包一层 Promise，先让出一帧刷新 UI；令牌失效则返回 null。 */
+  _searchMain(board, side, token) {
     return new Promise((resolve) => {
-      // 让浏览器先刷新一帧，避免长搜索阻塞点击反馈
       setTimeout(() => {
         if (token !== this._token) { resolve(null); return; }
         const best = searchBest(board, side, this.depth, { cache: this.cache, timeMs: this.timeMs });
@@ -96,18 +99,32 @@ export class AIService {
       this._workerBusy = true;
       this._pending = resolve;
 
-      const done = (value) => {
+      const cleanup = () => {
         if (this._pending === resolve) this._pending = null;
         this._workerBusy = false;
         worker.removeEventListener("message", onMsg);
+      };
+      const done = (value) => {
+        cleanup();
         resolve(token === this._token ? value : null);
       };
+      // Worker 报错或消息发不出去：终止坏线程、置空待下次重建，回退主线程兜底
+      const fallback = () => {
+        cleanup();
+        try { worker.terminate(); } catch { /* 已终止亦可 */ }
+        this.worker = null;
+        resolve(this._searchMain(board, side, token));
+      };
       const onMsg = (e) => done(e.data);
-      const onErr = () => done(null);
+      const onErr = () => fallback();
 
       worker.addEventListener("message", onMsg);
       worker.addEventListener("error", onErr, { once: true });
-      worker.postMessage({ type: "search", board, side, depth: this.depth, timeMs: this.timeMs });
+      try {
+        worker.postMessage({ type: "search", board, side, depth: this.depth, timeMs: this.timeMs });
+      } catch {
+        fallback();
+      }
     });
   }
 }

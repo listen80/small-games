@@ -25,7 +25,7 @@ js/
     pieceView.js           棋子双层 DOM（外层定位 / 内层瓷感牌面）、选中/可落点高亮、吃子移除与还原
     touch.js               Pointer Events 归一化（鼠标/触摸/触控笔统一）
   controller/
-    aiService.js           AI 调度：Worker 工厂惰性创建；忙碌中 cancel 直接 terminate 并按需重建，空闲仅清缓存；代次令牌取消在途结果，dispose 释放 Worker
+    aiService.js           AI 调度：Worker 工厂惰性创建；忙碌中 cancel 直接 terminate 并按需重建，空闲仅清缓存；Worker 异常回退主线程兜底；代次令牌取消在途结果，dispose 释放 Worker
     gameController.js      回合/选中/走子/AI 应招/悔棋/重开/提示/训练/胜负与消息
 css/chess.css             棋盘尺寸变量、新中式配色、侧栏布局、轻量入场/反馈动效、窄屏断点
 index.html                页面骨架、标题栏、消息条与按钮（提示/悔棋/训练/重开）
@@ -82,7 +82,7 @@ index.html                页面骨架、标题栏、消息条与按钮（提示
 | 终局分值 | 将死/困毙返回负大分并按深度拖延（越深越不利，鼓励拖延） |
 | 异步安全 | AI 调度带代次令牌；重开/悔棋/终局 `cancel()`，在途结果 resolve(null) 丢弃并清空置换表，旧着法不污染新局面。Worker 单线程同步搜索无法被消息中途打断：忙碌中 `cancel()` 直接 `terminate()` 销毁后台线程、下次计算惰性重建；空闲时保留 Worker 仅发 `reset` 清缓存 |
 | 搜索护栏 | `searchBest` 支持 `timeMs`/`nodeLimit` 预算；超限中止当前未完成层并回退上一层最佳着法，兜底首个合法根着法；中止时逐层回滚落子与增量估值跟踪器 |
-| 后台卸载 | 搜索在独立模块 Worker 线程执行，由工厂惰性创建；主线程只收发结构化克隆局面并画 UI，长搜索不阻塞点击/滚动；Worker 构造失败或运行报错时回退主线程同步搜索，`dispose()` 在页面销毁时终止 Worker |
+| 后台卸载 | 搜索在独立模块 Worker 线程执行，由工厂惰性创建；主线程只收发结构化克隆局面并画 UI，长搜索不阻塞点击/滚动；Worker 构造失败、`error` 事件或消息发送失败时，终止坏线程并回退一次主线程同步搜索兜底，`dispose()` 在页面销毁时终止 Worker |
 | Worker 缓存 | Worker 内置换表与主线程一致跨回合复用；重开/悔棋/终局空闲时发 `reset` 清空，忙碌时随 Worker 终止重建，避免串局；杀手着法与历史启发只在单次搜索内有效、每步重置（实测跨回合累积历史分会膨胀旧着法分数、误导排序） |
 
 ### 估值特征（evaluate.js）

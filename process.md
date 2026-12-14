@@ -456,6 +456,11 @@ egamax/quiescence，move/undo 同步 onMove/onUndo；全量 valuate 保留用�
 - **实现**：Worker 改为工厂惰性创建（`workerFactory`），`AIService` 记录 `_workerBusy` 与在途 `_pending` resolve；`cancel()` 时先强制 resolve(null) 防控制器 busy 挂起——忙碌中 `terminate()` 并置空、下次计算惰性重建；空闲时保留 Worker 仅发 `reset` 清置换表。`main.js` 传工厂函数，`gameController` 透传；移除未使用的 `setWorker`。
 - **复核**：`node --check` 通过；护栏回归 depth2/3 零非法、兜底合法；Node 服务单测：忙碌 cancel 后 Worker 终止置空、在途 Promise 为 null，再次计算重建并正常收招，空闲 cancel 仅发 reset 不终止，工厂返回 null 回退主线程出着法；无头 Chrome（CDP）0 步 32 子 → 走子 Worker 回招 2 步 → 重开复位 0 步 32 子，无 404、无 JS 异常。
 
+### chinese_chess_worker 第十一批：Worker 异常回退主线程兜底（2026-12-14）
+- **问题**：上一批 Worker `error` 事件与 `postMessage` 失败都直接 resolve(null)，极端情况下（模块加载失败、运行时异常、线程已销毁）AI 不应招，对局卡住。
+- **实现**：抽出 `_searchMain(board, side, token)` 复用主线程搜索；`_viaWorker` 捕获 Worker `error` 与发送异常后，`terminate()` 坏线程并置空（下次计算经工厂重建），对本次请求回退一次主线程同步搜索；令牌失效仍返回 null。正常 message 路径不变。
+- **复核**：`node --check` 通过；护栏回归 depth2/3 零非法、兜底合法；Node 服务单测：error 与 postMessage 抛错两条路径均回退主线程出合法着法、坏 Worker 置空；正常 message 仍走 Worker 且线程存活；空闲 cancel 不触发重建；无头 Chrome（CDP）0 步 32 子 → 走子 Worker 回招 2 步，无 404、无 JS 异常。
+
 ### mine_sweeping：可用性/无障碍与判定重构（2026-12-14）
 - **手机棋盘裁切**：新增 `.board-wrap` 横向滚动容器（`overflow-x:auto`、惯性滚动），`#game` 内联块 `min-width:max-content`；宽列棋盘在窄屏可横滑查看全部格子，不再被 `ul overflow:hidden` 裁掉。
 - **触屏插旗入口**：HUD 新增「插旗/插旗中」模式切换按钮，`aria-pressed` 反映状态；触屏点按按当前模式走翻开或插旗，右键仍为插旗。
