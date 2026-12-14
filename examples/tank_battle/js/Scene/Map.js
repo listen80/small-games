@@ -285,11 +285,11 @@ export class MapBlock extends Group {
       24,
       this.imgs.p2,
       {
-        up: "up",
-        right: "right",
-        down: "down",
-        left: "left",
-        fire: "shift",
+        up: "ArrowUp",
+        right: "ArrowRight",
+        down: "ArrowDown",
+        left: "ArrowLeft",
+        fire: "Shift",
       }
     );
     this.playerArray.add(player);

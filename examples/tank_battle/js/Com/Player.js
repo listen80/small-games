@@ -18,7 +18,8 @@ export class Player extends Tank {
   calcFire() {
     if (!this.canFire) return;
     const $engine = this.getEngine();
-    if ($engine.controller.pressed(' ')) {
+    // 开火键取自身配置（1P 空格，2P shift）
+    if ($engine.controller.pressed(this.keys.fire)) {
       const mapInstance = this.parent().parent();
       mapInstance.createFire(this);
     }
@@ -30,16 +31,17 @@ export class Player extends Tank {
     const $engine = this.getEngine();
     let dx = 0, dy = 0;
 
-    if ($engine.controller.has('w')) {
+    // 方向按自身 keys 映射，避免硬编码 WASD 导致 2P 方向键失效
+    if ($engine.controller.has(this.keys.up)) {
       dy = -1;
       this.face = this.key = this.keys.up;
-    } else if ($engine.controller.has('s')) {
+    } else if ($engine.controller.has(this.keys.down)) {
       dy = 1;
       this.face = this.key = this.keys.down;
-    } else if ($engine.controller.has('a')) {
+    } else if ($engine.controller.has(this.keys.left)) {
       dx = -1;
       this.face = this.key = this.keys.left;
-    } else if ($engine.controller.has('d')) {
+    } else if ($engine.controller.has(this.keys.right)) {
       dx = 1;
       this.face = this.key = this.keys.right;
     }

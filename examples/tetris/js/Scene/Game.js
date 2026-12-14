@@ -27,6 +27,8 @@ export default class Game extends Group {
       height: TETRIS_HEIGHT,
       speed: TETRIS_SPEED,
     });
+    // 暴露实例便于调试/自动测试
+    window.__tetris = this._tetris;
     this._tetris.gameStart();
 
     // 移动端触摸转发：逻辑坐标与离屏画布坐标系一致
@@ -58,6 +60,7 @@ export default class Game extends Group {
       canvas.removeEventListener("touchend", this._onTouchEnd);
     }
     this._onTouchEnd = null;
+    if (window.__tetris === this._tetris) window.__tetris = null;
     this._tetris?.destroy();
     this._tetris = null;
     this._engine = null;
