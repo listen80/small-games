@@ -1,4 +1,4 @@
-import { Group, Text, Array2, Color, TouchPad } from "Engine";
+import { Group, Text, Array2, Color, TouchPad, intersects } from "Engine";
 import { GAME_WIDTH, GAME_HEIGHT } from "Data/size.js";
 
 import { maps } from "Data/maps.js";
@@ -148,8 +148,7 @@ export class MapBlock extends Group {
       : this.playerArray.children();
     for (const t of tanks) {
       if (!t.visible) continue;
-      const r = t.bounds();
-      if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y) {
+      if (intersects({ x, y, w, h }, t.bounds())) {
         return { tank: t };
       }
     }

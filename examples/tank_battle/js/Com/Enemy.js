@@ -1,4 +1,5 @@
 import { Tank, Bullet } from "./Tank.js";
+import { pick, randRange } from "Engine";
 
 export class Enemy extends Tank {
   constructor(x, y, imgs) {
@@ -13,14 +14,14 @@ export class Enemy extends Tank {
     this.face = this.key = this.keys.down;
     this.randomKeys = Object.keys(this.keys);
     this.tick = 0;
-    this.interval = Math.floor(Math.random() * 30 + 30);
+    this.interval = randRange(30, 60);
     this.isMy = false;
     this.fire = false;
     this.cold = 0;
   }
 
   changeDirection() {
-    this.face = this.key = this.randomKeys[Math.floor(Math.random() * 4)];
+    this.face = this.key = pick(this.randomKeys);
   }
 
   step() {
@@ -30,7 +31,7 @@ export class Enemy extends Tank {
     if (this.tick % this.interval === 0) {
       if (Math.random() > 0.5) this.changeDirection();
       this.fire = true;
-      this.interval = Math.floor(Math.random() * 30 + 30);
+      this.interval = randRange(30, 60);
     }
 
     // 开火

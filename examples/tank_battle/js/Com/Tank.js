@@ -1,8 +1,5 @@
 import { BOX_SIZE, BULLET_SIZE } from "Data/size.js";
-import { Spirit, Move, Node } from "Engine";
-
-// 标准朝向：从正上方起顺时针的角度（度）
-const STD_DIR = { up: 0, right: 90, down: 180, left: 270 };
+import { Spirit, Move, Node, drawRotatedImage, faceAngleDeg } from "Engine";
 
 export class Tank extends Move {
   /**
@@ -39,15 +36,8 @@ export class Tank extends Move {
     const size = this.w * bs;
     const cx = this.x * bs + size / 2;
     const cy = this.y * bs + size / 2;
-    const target = STD_DIR[this._stdDir()];
-    const base = STD_DIR[this.baseFace] ?? 0;
-    const deg = (((target - base) % 360) + 360) % 360;
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate((deg * Math.PI) / 180);
-    ctx.drawImage(this.img, -size / 2, -size / 2, size, size);
-    ctx.restore();
+    const deg = faceAngleDeg(this._stdDir(), this.baseFace);
+    drawRotatedImage(ctx, this.img, cx, cy, size, size, (deg * Math.PI) / 180);
   }
 }
 

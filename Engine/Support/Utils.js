@@ -34,6 +34,21 @@ export function pointIn(rect, x, y) {
   return x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
 }
 
+/** 标准朝向角度（度，从正上方起顺时针） */
+export const DIR_ANGLE = { up: 0, right: 90, down: 180, left: 270 };
+
+/**
+ * 由目标朝向与贴图基准朝向，换算归一化旋转角（度，0~360）
+ * @param {string} dir 目标朝向名 up/right/down/left
+ * @param {string} [base] 贴图原始朝向名，默认 up
+ * @returns {number} 旋转角（度，0~360）
+ */
+export function faceAngleDeg(dir, base = "up") {
+  const target = DIR_ANGLE[dir] ?? 0;
+  const baseAngle = DIR_ANGLE[base] ?? 0;
+  return (((target - baseAngle) % 360) + 360) % 360;
+}
+
 /** 两矩形重叠区域（无重叠返回 null） */
 export function overlap(a, b) {
   const x = Math.max(a.x, b.x);

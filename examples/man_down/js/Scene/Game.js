@@ -4,7 +4,7 @@
  *  - 按当前关卡配置推进平台 / 玩家、按间隔生成新平台
  *  - 存活达到目标帧数 → 过关 Clear；全员出局 → 失败 GameOver
  */
-import { Group, Color, TouchPad, Text } from "Engine";
+import { Group, Color, TouchPad, Text, randInt } from "Engine";
 import { Man, MAN_SIZE } from "../Com/man.js";
 import {
   BLock, Move, Thorn, Miss, Flip, BLOCK_W,
@@ -14,8 +14,6 @@ import { LEVELS, FPS } from "../config.js";
 const WIDTH = 940;
 const HEIGHT = 800;
 const PIXEL = -200;         // 初始纵向偏移
-
-function random(max) { return Math.random() * max | 0; }
 
 export default class Game extends Group {
   /**
@@ -154,11 +152,11 @@ export default class Game extends Group {
     const speed = this.conf.platformSpeed;
     let line;
     switch (type) {
-      case 'thorn': line = new Thorn(random(WIDTH - BLOCK_W), HEIGHT, speed); break;
-      case 'move':  line = new Move(random(WIDTH - BLOCK_W), HEIGHT, speed);  break;
-      case 'miss':  line = new Miss(random(WIDTH - BLOCK_W), HEIGHT, speed);   break;
-      case 'flip':  line = new Flip(random(WIDTH - BLOCK_W), HEIGHT, speed);   break;
-      default:      line = new BLock(random(WIDTH - BLOCK_W), HEIGHT, speed);  break;
+      case 'thorn': line = new Thorn(randInt(WIDTH - BLOCK_W), HEIGHT, speed); break;
+      case 'move':  line = new Move(randInt(WIDTH - BLOCK_W), HEIGHT, speed);  break;
+      case 'miss':  line = new Miss(randInt(WIDTH - BLOCK_W), HEIGHT, speed);   break;
+      case 'flip':  line = new Flip(randInt(WIDTH - BLOCK_W), HEIGHT, speed);   break;
+      default:      line = new BLock(randInt(WIDTH - BLOCK_W), HEIGHT, speed);  break;
     }
     this.decorate(line, type);
     this.addLine(line);

@@ -1,9 +1,29 @@
 import { Node } from "./Base.js";
 
+/**
+ * 围绕中心点绘制旋转贴图（通用渲染辅助）
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Image} img 贴图
+ * @param {number} cx 中心点 x（像素）
+ * @param {number} cy 中心点 y（像素）
+ * @param {number} w 贴图宽（像素）
+ * @param {number} h 贴图高（像素）
+ * @param {number} angle 弧度
+ */
+export function drawRotatedImage(ctx, img, cx, cy, w, h, angle) {
+  if (!img) return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
 export class Spirit extends Node {
   #img = null;
   constructor({ x, y, w, h, z }, img) {
     super({ x, y, w, h, z });
+    this.angle = 0; // 弧度；非 0 时围绕节点中心旋转绘制
     this.src(img);
   }
   src(img) { this.#img = img; }
@@ -14,8 +34,15 @@ export class Spirit extends Node {
     if (!this.visible || !this.#img) return;
     const $rect = this.rect();
     const bs = Node.boxSize;
-    ctx.drawImage(this.#img, $rect.x * bs, $rect.y * bs,
-      ($rect.w || 1) * bs, ($rect.h || 1) * bs);
+    const w = ($rect.w || 1) * bs;
+    const h = ($rect.h || 1) * bs;
+    const x = $rect.x * bs;
+    const y = $rect.y * bs;
+    if (!this.angle) {
+      ctx.drawImage(this.#img, x, y, w, h);
+      return;
+    }
+    drawRotatedImage(ctx, this.#img, x + w / 2, y + h / 2, w, h, this.angle);
   }
 }
 
