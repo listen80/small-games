@@ -137,7 +137,14 @@ export class Miss extends Line {
 }
 
 // ---------------------------------------------------------------------------
-// 翻转砖：被踩后弹射人物，贴图 4 状态帧循环（状态帧高动态变化，暂保留业务直绘）
+// 翻转砖：被踩后弹射人物，贴图 4 状态帧循环（帧高动态 32/23/32/43，底边锚定）
+// 帧表：源切片 sy / sh；目标高跟随切片（fitSlice），底边对齐平台底边（anchorY=bottom）
+const FLIP_FRAMES = [
+  { sy: 0,  sh: 32 },
+  { sy: 32, sh: 23 },
+  { sy: 0,  sh: 32 },
+  { sy: 56, sh: 43 },
+];
 export class Flip extends Line {
   constructor(x, y, speed) {
     super(x, y, undefined, undefined, speed);
@@ -146,6 +153,7 @@ export class Flip extends Line {
     this.tick = 0;
     this.mans = [];
     this.live = 0;
+    this._updateSprite();
   }
 
   /** 触发弹射，记录人物并播放音效 */
@@ -153,6 +161,17 @@ export class Flip extends Line {
     if (!this.live) this.playAudio();
     this.live = 1;
     this.mans.push(man);
+  }
+
+  _updateSprite() {
+    const f = FLIP_FRAMES[this.status % FLIP_FRAMES.length];
+    this.sprite.sx = 0;
+    this.sprite.sy = f.sy;
+    this.sprite.sw = BLOCK_W;
+    this.sprite.sh = f.sh;
+    this.sprite.fitSlice = true;
+    this.sprite.anchorY = "bottom";
+    this.sprite.opacity = 1;
   }
 
   step(controller, dt, flag) {
@@ -163,18 +182,7 @@ export class Flip extends Line {
         this.live = 0;
         this.status = 0;
       }
+      this._updateSprite();
     }
-  }
-
-  draw(ctx) {
-    const status = this.status % 4;
-    let startY, height;
-    switch (status) {
-      case 0: case 2: startY = 0;  height = 32; break;
-      case 1:         startY = 32; height = 23; break;
-      case 3:         startY = 56; height = 43; break;
-    }
-    ctx.drawImage(this.img, 0, startY, BLOCK_W, height,
-      this.x, this.y - height + BLOCK_H, BLOCK_W, height);
   }
 }

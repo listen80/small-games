@@ -9,15 +9,19 @@ import { faceAngleDeg } from "../Support/Utils.js";
  * - `angle`  旋转弧度；非 0 时围绕节点中心旋转绘制
  * - `opacity` 透明度 0~1，默认 1
  * - `sx/sy/sw/sh`  图集切片（源像素）；`sw/sh` 为 0 时整图绘制
+ * - `fitSlice`  目标宽高跟随切片 `sw/sh`（源像素 1:1）；默认 false，目标尺寸取节点矩形 w/h
+ * - `anchorY`  纵向锚定：`"top"`（默认，目标顶边对齐节点 y）/ `"bottom"`（目标底边对齐节点底边，高度变化时顶部自动偏移）
  * - `baseFace` 贴图基准朝向（up/right/down/left），配合 `setFace` 换算 angle
  */
 export class Spirit extends Node {
   #img = null;
-  constructor({ x, y, w, h, z }, img) {
+  constructor({ x, y, w, h, z, fitSlice = false, anchorY = "top" }, img) {
     super({ x, y, w, h, z });
     this.angle = 0;          // 弧度
     this.opacity = 1;        // 0~1
     this.sx = 0; this.sy = 0; this.sw = 0; this.sh = 0; // 图集切片（源像素）
+    this.fitSlice = fitSlice;  // 目标尺寸跟随切片
+    this.anchorY = anchorY;    // 纵向锚定方式
     this.face = "up";        // 当前朝向（方向名）
     this.baseFace = "up";    // 贴图原始朝向
     this.src(img);
@@ -51,10 +55,21 @@ export class Spirit extends Node {
     if (!this.visible || !this.#img) return;
     const $rect = this.rect();
     const bs = Node.boxSize;
-    const dw = ($rect.w || 1) * bs;
-    const dh = ($rect.h || 1) * bs;
+
+    // 目标尺寸：fitSlice 时跟随切片源像素，否则取节点矩形
+    let dw, dh;
+    if (this.fitSlice && this.sw && this.sh) {
+      dw = this.sw;
+      dh = this.sh;
+    } else {
+      dw = ($rect.w || 1) * bs;
+      dh = ($rect.h || 1) * bs;
+    }
     const dx = $rect.x * bs;
-    const dy = $rect.y * bs;
+    // 纵向锚定：bottom 时目标底边对齐节点矩形底边，顶部随高度自动偏移
+    const dy = this.anchorY === "bottom"
+      ? $rect.y * bs + ($rect.h || 1) * bs - dh
+      : $rect.y * bs;
 
     ctx.save();
     if (this.opacity !== 1) ctx.globalAlpha = this.opacity;

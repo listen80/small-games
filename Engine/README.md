@@ -6,7 +6,7 @@
 
 | 节点 | 来源文件 | 用途 | 关键参数 |
 | --- | --- | --- | --- |
-| `Spirit` | Node/Sprite.js | 静态贴图节点；参数化旋转/透明度/图集切片，游戏只设属性不碰 ctx | `img`、`angle`(弧度)、`opacity`、`sx/sy/sw/sh`、`setFace(dir,base)` |
+| `Spirit` | Node/Sprite.js | 静态贴图节点；参数化旋转/透明度/图集切片，游戏只设属性不碰 ctx | `img`、`angle`(弧度)、`opacity`、`sx/sy/sw/sh`、`fitSlice`(目标尺寸跟随切片)、`anchorY`(`top`/`bottom` 纵向锚定)、`setFace(dir,base)` |
 | `Animation` | Node/Sprite.js | 帧动画图集节点；`loop=false` 播完触发 `onComplete` | `frameW/frameH/frames/fps/loop/onComplete` |
 | `faceAngleDeg` / `DIR_ANGLE` | Support/Utils.js | 朝向名 → 旋转角（度，0~360），按基准朝向换算（引擎内部使用） | `faceAngleDeg(dir, base='up')` |
 | `Text` | Node/Text.js | 文本 | `size/color/align/baseline/font/bold` |
@@ -45,7 +45,7 @@
 | tank_battle 坦克按朝向旋转贴图 | 旋转精灵 | `Spirit.setFace(dir, baseFace)` → `angle` | ✅ 游戏只调 `setFace`，旋转与 ctx 操作全在引擎内 |
 | man_down 人物/普通/移动/碎裂砖 `drawImage` 切片 + `globalAlpha` | 切片贴图 / 透明度 | `Spirit.sx/sy/sw/sh`、`opacity` | ✅ 已节点化，游戏只设切片与透明度 |
 | man_down 血条 `strokeRect` 外框 + `fillRect` 按比例填充 | 进度条 | `ProgressBar` | ✅ 场景层持有固定顶部血条，`setRatio(life/MAX)` |
-| man_down 翻转砖 4 状态帧（帧高 23/32/43 动态变化） | 可变高帧直绘 | 暂保留业务 `draw(ctx)` | ⏳ 固定矩形 Spirit 模型暂不覆盖动态高帧 |
+| man_down 翻转砖 4 状态帧（帧高 23/32/43 动态变化） | 可变高帧贴图 | `Spirit.fitSlice`（目标尺寸跟随切片高度）+ `anchorY="bottom"`（底边锚定，顶部随高度自动偏移） | ✅ 已节点化，游戏只设切片帧表与锚定开关，无业务 `draw(ctx)` |
 | tetris 落定块 / 当前块 / 预览块手写 `fillRect` | 矩形方块 | `Box`（static / down / show 三层图层 + 节点池复用） | ✅ 已节点化，场景只把模型格坐标同步到 `Box.fill` |
 | tetris 手写 `fillText`（标题 / 预览标题 / 得分 / 提示） | 文本 | `Text` | ✅ 场景持有固定 `Text` 节点，`val()` 刷新文案 |
 | tetris 棋盘底 / 背景 / 分隔线手写 `fillRect` + `lineTo` | 底色矩形 / 线段 | `Color` / `Box` / `Line` | ✅ 已节点化，几何由 config 常量推导 |
