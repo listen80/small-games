@@ -1,5 +1,5 @@
 import { Tank, Bullet } from "./Tank.js";
-import { pick, randRange } from "Engine";
+import { pick, randRange, randInt } from "Engine";
 
 export class Enemy extends Tank {
   constructor(x, y, imgs) {
@@ -31,7 +31,7 @@ export class Enemy extends Tank {
 
     // 随机变向
     if (this.tick % this.interval === 0) {
-      if (Math.random() > 0.5) this.changeDirection();
+      if (randInt(2) === 0) this.changeDirection();
       this.fire = true;
       this.interval = randRange(30, 60);
     }

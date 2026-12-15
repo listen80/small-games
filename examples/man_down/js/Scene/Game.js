@@ -4,7 +4,7 @@
  *  - 按当前关卡配置推进平台 / 玩家、按间隔生成新平台
  *  - 存活达到目标帧数 → 过关 Clear；全员出局 → 失败 GameOver
  */
-import { Group, Color, TouchPad, Text, ProgressBar, randInt } from "Engine";
+import { Group, Color, TouchPad, Text, ProgressBar, randInt, randFloat } from "Engine";
 import { Man, MAN_SIZE, LIFE_MAX } from "../Com/man.js";
 import {
   BLock, Move, Thorn, Miss, Flip, BLOCK_W,
@@ -164,7 +164,7 @@ export default class Game extends Group {
 
   /** 随机生成一块平台（速度随关卡） */
   spawnLine() {
-    const ran = Math.random();
+    const ran = randFloat();
     const type = this._pickType(ran);
     const speed = this.conf.platformSpeed;
     let line;

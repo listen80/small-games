@@ -24,26 +24,28 @@
 
 > 注意：`Node/Rect.js` 的 `Rect` 是**碰撞矩形工具类**（`{x,y,z,w,h}`），与图元 `Box` 不同名，不要混淆。
 
-## 二、游戏手绘 → 引擎图元对照
+## 二、通用工具（Support/Utils）
+
+| 工具 | 用途 |
+| --- | --- |
+| `randFloat(max=1)` | `[0, max)` 随机浮点数 |
+| `randInt(max)` | `[0, max)` 随机整数 |
+| `randRange(min, max)` | `[min, max)` 随机整数 |
+| `pick(arr)` | 从数组随机取一项 |
+| `intersects(a, b)` | 两矩形 AABB 是否重叠 |
+| `pointIn(rect, x, y)` | 点是否落在矩形内 |
+| `overlap(a, b)` | 返回重叠区域 `{x,y,w,h}`，不重叠返回 `null` |
+| `dist / clamp / lerp` | 两点距离 / 数值钳制 / 线性插值 |
+
+## 三、游戏手绘 → 引擎图元对照
 
 | 游戏内原生 ctx 调用 | 形态 | 沉淀到引擎 | 回接状态 |
 | --- | --- | --- | --- |
-| man_down 血条 `strokeRect` 外框 + `fillRect` 按比例填充 | 进度条 | `ProgressBar` | ✅ 已回接（`man.js`，`setRatio(life/MAX)`） |
-| tetris 砖块 `fillRect` | 填充矩形 | `Box` | ⏳ 离屏画布自绘，未走节点树（见下） |
-| tetris 触屏按钮 `arcTo` 圆角矩形 + `fillText` | 圆角按钮 | `RoundRect` + `Text` / `Button` | ⏳ 离屏画布自绘 |
-| tetris 分隔线 `moveTo/lineTo/stroke` | 线段 | `Line` | ⏳ 离屏画布自绘 |
-| tetris 得分/提示 `fillText` | 文本 | `Text` | ⏳ 离屏画布自绘 |
-| gomoku 棋盘线 `moveTo/lineTo` | 网格 | `Grid` | ⏳ 未接入引擎 |
-| gomoku 棋子 `arc/fill`、选中 `arc/stroke` | 填充圆 / 描边圆 | `Circle` / `OutlineCircle` | ⏳ 未接入引擎 |
-| chess 棋盘格 `fillRect` 交替底色 | 棋盘格 | `Grid`(altFill) | ⏳ 未接入引擎 |
-| chess 选中圈 `arc/stroke` | 描边圆 | `OutlineCircle` | ⏳ 未接入引擎 |
 | tank_battle 坦克/子弹/爆炸 `drawImage` | 精灵贴图 / 帧动画 | `Spirit` / `Animation` | ✅ 已节点化，游戏只设 `img/angle/frames` 等参数 |
 | tank_battle 坦克按朝向旋转贴图 | 旋转精灵 | `Spirit.setFace(dir, baseFace)` → `angle` | ✅ 游戏只调 `setFace`，旋转与 ctx 操作全在引擎内 |
-| man_down 人物/平台 `drawImage` 切片 + `globalAlpha` | 切片贴图 / 透明度 | `Spirit.sx/sy/sw/sh`、`opacity` | ⏳ 节点参数已备，待按坐标系迁移（见下） |
-
-## 三、离屏画布说明（tetris）
-
-tetris 本体挂在**自建离屏 canvas** 上，用 `setInterval` 自绘、自有像素坐标系，不经过引擎节点树。因此其 `fillRect / arcTo / fillText` 属于独立渲染层，未替换为引擎图元；引擎图元适用于场景树内的节点。若后续把 tetris 棋盘/按钮/计分重构成引擎节点，可直接取用 `Box / RoundRect / Line / Text`。
+| man_down 人物/普通/移动/碎裂砖 `drawImage` 切片 + `globalAlpha` | 切片贴图 / 透明度 | `Spirit.sx/sy/sw/sh`、`opacity` | ✅ 已节点化，游戏只设切片与透明度 |
+| man_down 血条 `strokeRect` 外框 + `fillRect` 按比例填充 | 进度条 | `ProgressBar` | ✅ 场景层持有固定顶部血条，`setRatio(life/MAX)` |
+| man_down 翻转砖 4 状态帧（帧高 23/32/43 动态变化） | 可变高帧直绘 | 暂保留业务 `draw(ctx)` | ⏳ 固定矩形 Spirit 模型暂不覆盖动态高帧 |
 
 ## 四、手写 ctx 的通用约定（仍需直绘时）
 

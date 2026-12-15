@@ -8,8 +8,11 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 
+/** [0, max) 随机浮点数 */
+export const randFloat = (max = 1) => Math.random() * max;
+
 /** [0, max) 随机整数 */
-export const randInt = (max) => Math.random() * max | 0;
+export const randInt = (max) => randFloat(max) | 0;
 
 /** [min, max) 随机整数 */
 export const randRange = (min, max) => min + randInt(max - min);

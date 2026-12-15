@@ -4,7 +4,7 @@
  *  - 每帧向上移动，移出画布顶部后隐藏
  *  - 切片 / 透明度由节点参数承载；子类只覆写 _updateSprite 设置切片
  */
-import { Group, Spirit } from "Engine";
+import { Group, Spirit, pick } from "Engine";
 
 // 全局可调参数
 export const BLOCK_W = 200;      // 平台贴图宽
@@ -71,7 +71,7 @@ export class Move extends Line {
   constructor(x, y, speed) {
     super(x, y, undefined, undefined, speed);
     this.type = 'move';
-    this.vx = Math.random() > .5 ? 3 : -3;
+    this.vx = pick([3, -3]);
   }
 
   _updateSprite(flag) {
