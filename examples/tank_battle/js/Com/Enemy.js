@@ -1,9 +1,8 @@
 import { Tank, Bullet } from "./Tank.js";
-import { Node } from "Engine";
 
 export class Enemy extends Tank {
   constructor(x, y, imgs) {
-    super(x, y, imgs.enemy);
+    super(x, y, imgs.enemy, "left");
     this.imgs = imgs;
     this.keys = {
       left: "left",
@@ -73,8 +72,6 @@ export class Enemy extends Tank {
   }
 
   draw(ctx) {
-    if (!this.visible || !this.img) return;
-    const bs = Node.boxSize;
-    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
+    this.drawTank(ctx);
   }
 }

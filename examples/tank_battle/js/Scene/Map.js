@@ -290,7 +290,8 @@ export class MapBlock extends Group {
         down: "ArrowDown",
         left: "ArrowLeft",
         fire: "Shift",
-      }
+      },
+      "right"
     );
     this.playerArray.add(player);
   }

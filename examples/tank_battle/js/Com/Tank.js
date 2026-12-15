@@ -1,14 +1,53 @@
 import { BOX_SIZE, BULLET_SIZE } from "Data/size.js";
 import { Spirit, Move, Node } from "Engine";
 
+// 标准朝向：从正上方起顺时针的角度（度）
+const STD_DIR = { up: 0, right: 90, down: 180, left: 270 };
+
 export class Tank extends Move {
-  constructor(x, y, img) {
+  /**
+   * @param {number} x 格子坐标
+   * @param {number} y 格子坐标
+   * @param {Image} img 车体贴图
+   * @param {string} baseFace 贴图原始朝向（标准方向名 up/right/down/left），用于换算旋转角
+   */
+  constructor(x, y, img, baseFace = "up") {
     super({ x, y, w: 2, h: 2 });
     this.img = img || null;
+    this.baseFace = baseFace;
   }
 
   openFire() {
     return true;
+  }
+
+  /** 将当前 face（keys 值）反查为标准方向名 */
+  _stdDir() {
+    const k = this.keys;
+    if (!k) return "up";
+    if (this.face === k.up) return "up";
+    if (this.face === k.right) return "right";
+    if (this.face === k.down) return "down";
+    if (this.face === k.left) return "left";
+    return "up";
+  }
+
+  /** 按朝向围绕车体中心旋转贴图，使车头与实际朝向对齐 */
+  drawTank(ctx) {
+    if (!this.visible || !this.img) return;
+    const bs = Node.boxSize;
+    const size = this.w * bs;
+    const cx = this.x * bs + size / 2;
+    const cy = this.y * bs + size / 2;
+    const target = STD_DIR[this._stdDir()];
+    const base = STD_DIR[this.baseFace] ?? 0;
+    const deg = (((target - base) % 360) + 360) % 360;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((deg * Math.PI) / 180);
+    ctx.drawImage(this.img, -size / 2, -size / 2, size, size);
+    ctx.restore();
   }
 }
 

@@ -1,9 +1,8 @@
 import { Tank } from "./Tank.js";
-import { Node } from "Engine";
 
 export class Player extends Tank {
-  constructor(name, x, y, img, cmdKeys) {
-    super(x, y, img);
+  constructor(name, x, y, img, cmdKeys, baseFace = "up") {
+    super(x, y, img, baseFace);
     this.name = name;
     // 移动速度：格/秒（按 dt 平滑推进，避免跳格顿挫）
     this.speed = 5;
@@ -63,8 +62,6 @@ export class Player extends Tank {
   }
 
   draw(ctx) {
-    if (!this.visible || !this.img) return;
-    const bs = Node.boxSize;
-    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
+    this.drawTank(ctx);
   }
 }
