@@ -1,14 +1,16 @@
 /**
- * 玩家 Man（Engine Group 派生）
- *  - 横移、重力 / 跟随平台、平台碰撞、扣血、走路帧与血条绘制
- *  - 输入由 Engine Controller 统一分发（controller.has(key)）
+ * 玩家 Man（Engine Group 派生，内部持 Spirit 贴图子节点）
+ *  - 横移、重力 / 跟随平台、平台碰撞、扣血、走路帧与受伤透明度
+ *  - 切片 / 透明度由节点参数承载；输入由 Engine Controller 统一分发
+ *  - 血条由场景层持有（固定顶部，不随人物位移）
  */
-import { Group, ProgressBar } from "Engine";
+import { Group, Spirit } from "Engine";
 
 const MAN_SIZE = 64;       // 人物精灵帧宽/高
 export { MAN_SIZE };
 const JUMP_SPEED = -10;    // 弹射向上初速度
-const LIFE_MAX = 180;      // 生命值上限
+const LIFE_MAX = 180;       // 生命值上限
+export { LIFE_MAX };
 const WIDTH = 940;
 const HEIGHT = 800;
 
@@ -19,9 +21,8 @@ export class Man extends Group {
    * @param {string} opts.left 左移按键
    * @param {string} opts.right 右移按键
    * @param {Image}  opts.img 人物贴图
-   * @param {number} opts.lifeX 血条起点横坐标
    */
-  constructor({ x, left, right, img, lifeX }) {
+  constructor({ x, left, right, img }) {
     super();
     this.x = x;
     this.y = 200;
@@ -33,16 +34,11 @@ export class Man extends Group {
     this.life = LIFE_MAX;
     this.left = left || 'ArrowLeft';
     this.right = right || 'ArrowRight';
-    this.img = img;
-    this.lifeX = lifeX || 40;
     this.key = '';
+    this.lifeBar = null;
 
-    // 血条：引擎 ProgressBar（BOX_SIZE=1，像素坐标直通）
-    this.lifeBar = new ProgressBar(
-      { x: this.lifeX, y: 20, w: 180, h: 20 },
-      { bg: "rgba(0,0,0,0.6)", bar: "#f21", border: "#fff", radius: 0 }
-    );
-    this.add(this.lifeBar);
+    this.sprite = new Spirit({ x: 0, y: 0, w: MAN_SIZE, h: MAN_SIZE }, img);
+    this.add(this.sprite);
   }
 
   // ---- 状态切换 ----
@@ -132,13 +128,12 @@ export class Man extends Group {
       this.getEngine().renderRoot.removeMan(this);
     } else {
       const ani = this.getEngine().renderRoot.tick % 10 < 5;
-      this.draw(this.getEngine().canvaser.ctx, ani, hurt);
+      this._applySprite(ani, hurt);
     }
   }
 
-  // 人物精灵（走路 / 站立 / 朝向帧）
-  draw(ctx, ani, hurt) {
-    this.lifeBar.setRatio(this.life / LIFE_MAX);
+  /** 按走路 / 站立 / 空中帧选择切片，受伤时降低透明度（节点参数） */
+  _applySprite(ani, hurt) {
     let offset;
     if (this.line) {
       // 站在平台上：按朝向取站立帧；移动时在两帧间交替形成走路动画
@@ -153,10 +148,10 @@ export class Man extends Group {
       // 空中：两帧交替
       offset = ani ? 1 : 2;
     }
-    if (hurt) ctx.globalAlpha = .1;
-    ctx.drawImage(this.img, MAN_SIZE * offset, 0, MAN_SIZE, MAN_SIZE,
-      this.x, this.y, MAN_SIZE, MAN_SIZE);
-    if (hurt) ctx.globalAlpha = 1;
-    this.lifeBar.draw(ctx);
+    this.sprite.sx = MAN_SIZE * offset;
+    this.sprite.sy = 0;
+    this.sprite.sw = MAN_SIZE;
+    this.sprite.sh = MAN_SIZE;
+    this.sprite.opacity = hurt ? 0.1 : 1;
   }
 }

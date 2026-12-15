@@ -1,10 +1,10 @@
 /**
- * 平台基类（Engine Group 派生）
+ * 平台基类（Engine Group 派生，内部持 Spirit 贴图子节点）
  *  - 持有像素坐标 x/y/w/h（本游戏 BOX_SIZE=1，rect 即像素）
- *  - 每帧向上移动，移出画布顶部后停止绘制
- *  - 子类通过重写 draw(ctx) 实现不同贴图 / 动画
+ *  - 每帧向上移动，移出画布顶部后隐藏
+ *  - 切片 / 透明度由节点参数承载；子类只覆写 _updateSprite 设置切片
  */
-import { Group } from "Engine";
+import { Group, Spirit } from "Engine";
 
 // 全局可调参数
 export const BLOCK_W = 200;      // 平台贴图宽
@@ -26,9 +26,13 @@ export class Line extends Group {
     this.h = h || BLOCK_H;
     this.vy = speed || PLATFORM_SPEED;
     this.type = 'line';
-    this.img = null;
     this.audioKey = null;
+    this.sprite = new Spirit({ x: 0, y: 0, w: this.w, h: this.h }, null);
+    this.add(this.sprite);
   }
+
+  get img() { return this.sprite.img; }
+  set img(v) { this.sprite.src(v); }
 
   /** 播放自身绑定的音效（走引擎 Sound） */
   playAudio() {
@@ -36,22 +40,19 @@ export class Line extends Group {
     this.getEngine().renderRoot.playAudio(this.audioKey);
   }
 
-  /**
-   * 每帧逻辑 + 绘制。
-   * 注意：本类重写了 step，因此不会再走 Group 对子节点的默认派发。
-   */
   step(controller, dt, flag) {
     this.y += this.vy;
-    if (this.y + this.h > 0) {
-      this.draw(this.getEngine().canvaser.ctx, flag);
-    }
+    this.visible = this.y + this.h > 0;
+    this._updateSprite(flag);
   }
 
-  /** 默认贴图绘制：左上角裁 200×32 */
-  draw(ctx) {
-    if (this.img) {
-      ctx.drawImage(this.img, 0, 0, 200, 32, this.x, this.y, 200, 32);
-    }
+  /** 设置贴图切片（源像素）；子类覆写以选择帧 */
+  _updateSprite() {
+    this.sprite.sx = 0;
+    this.sprite.sy = 0;
+    this.sprite.sw = this.w;
+    this.sprite.sh = this.h;
+    this.sprite.opacity = 1;
   }
 }
 
@@ -73,11 +74,14 @@ export class Move extends Line {
     this.vx = Math.random() > .5 ? 3 : -3;
   }
 
-  draw(ctx, flag) {
-    let offset = 0;
-    if (this.vx === 3) offset += 2;
+  _updateSprite(flag) {
+    let offset = this.vx === 3 ? 2 : 0;
     if (flag) offset += 1;
-    ctx.drawImage(this.img, 0, offset * 32, 200, 32, this.x, this.y, 200, 32);
+    this.sprite.sx = 0;
+    this.sprite.sy = offset * 32;
+    this.sprite.sw = BLOCK_W;
+    this.sprite.sh = BLOCK_H;
+    this.sprite.opacity = 1;
   }
 }
 
@@ -108,29 +112,32 @@ export class Miss extends Line {
     this.mans.push(man);
   }
 
-  draw(ctx) {
+  _updateSprite() {
+    this.sprite.sx = 0;
+    this.sprite.sy = 32;
+    this.sprite.sw = BLOCK_W;
+    this.sprite.sh = BLOCK_H;
+  }
+
+  step(controller, dt, flag) {
+    super.step(controller, dt, flag);
     if (this.remove) {
       this.time--;
       if (this.time) {
-        ctx.globalAlpha = this.time / 100;
-        ctx.drawImage(this.img, 0, 32, 200, 32, this.x, this.y, 200, 32);
-        ctx.globalAlpha = 1;
+        this.sprite.opacity = this.time / 100;
       } else {
         // 碎裂完成：松开人物并通知场景移除自己
-        const self = this;
         this.mans.forEach((man) => {
-          if (man.line === self) man.toDown();
+          if (man.line === this) man.toDown();
         });
         this.getEngine().renderRoot.removeLine(this);
       }
-    } else {
-      ctx.drawImage(this.img, 0, 32, 200, 32, this.x, this.y, 200, 32);
     }
   }
 }
 
 // ---------------------------------------------------------------------------
-// 翻转砖：被踩后弹射人物，贴图 4 状态帧循环
+// 翻转砖：被踩后弹射人物，贴图 4 状态帧循环（状态帧高动态变化，暂保留业务直绘）
 export class Flip extends Line {
   constructor(x, y, speed) {
     super(x, y, undefined, undefined, speed);
@@ -148,7 +155,8 @@ export class Flip extends Line {
     this.mans.push(man);
   }
 
-  draw(ctx) {
+  step(controller, dt, flag) {
+    super.step(controller, dt, flag);
     if (this.live) {
       if (++this.tick % 2 === 0) this.status++;
       if (this.status === 4) {
@@ -156,6 +164,9 @@ export class Flip extends Line {
         this.status = 0;
       }
     }
+  }
+
+  draw(ctx) {
     const status = this.status % 4;
     let startY, height;
     switch (status) {
@@ -163,7 +174,7 @@ export class Flip extends Line {
       case 1:         startY = 32; height = 23; break;
       case 3:         startY = 56; height = 43; break;
     }
-    ctx.drawImage(this.img, 0, startY, 200, height,
-      this.x, this.y - height + 32, 200, height);
+    ctx.drawImage(this.img, 0, startY, BLOCK_W, height,
+      this.x, this.y - height + BLOCK_H, BLOCK_W, height);
   }
 }

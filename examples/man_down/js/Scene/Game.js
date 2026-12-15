@@ -4,8 +4,8 @@
  *  - 按当前关卡配置推进平台 / 玩家、按间隔生成新平台
  *  - 存活达到目标帧数 → 过关 Clear；全员出局 → 失败 GameOver
  */
-import { Group, Color, TouchPad, Text, randInt } from "Engine";
-import { Man, MAN_SIZE } from "../Com/man.js";
+import { Group, Color, TouchPad, Text, ProgressBar, randInt } from "Engine";
+import { Man, MAN_SIZE, LIFE_MAX } from "../Com/man.js";
 import {
   BLock, Move, Thorn, Miss, Flip, BLOCK_W,
 } from "../Com/platforms.js";
@@ -67,16 +67,20 @@ export default class Game extends Group {
     };
 
     // 按模式生成玩家：1P = A/D（左血条）、2P = 方向键（右血条）
-    this.addMan(new Man({
+    const man1 = new Man({
       x: this.players === 1 ? WIDTH / 2 - MAN_SIZE : WIDTH / 2 - 64 - 5,
       left: 'a', right: 'd',
-      img: imgs.player2, lifeX: 30,
-    }));
+      img: imgs.player2,
+    });
+    this._attachLifeBar(man1, 30);
+    this.addMan(man1);
     if (this.players === 2) {
-      this.addMan(new Man({
+      const man2 = new Man({
         x: WIDTH / 2 + 5, left: 'ArrowLeft', right: 'ArrowRight',
-        img: imgs.player1, lifeX: WIDTH - 210,
-      }));
+        img: imgs.player1,
+      });
+      this._attachLifeBar(man2, WIDTH - 210);
+      this.addMan(man2);
     }
 
     // 移动端虚拟方向盘：1P 左下 A/D；双人时 2P 右上方向键
@@ -117,6 +121,15 @@ export default class Game extends Group {
     this.removeChild(line);
   }
 
+  /** 为玩家挂载固定在顶部的血条（场景层持有，不随人物位移） */
+  _attachLifeBar(man, x) {
+    man.lifeBar = new ProgressBar(
+      { x, y: 20, w: 180, h: 20 },
+      { bg: "rgba(0,0,0,0.6)", bar: "#f21", border: "#fff", radius: 0 }
+    );
+    this.add(man.lifeBar);
+  }
+
   addMan(man) {
     this.mans.push(man);
     this.add(man);
@@ -126,6 +139,10 @@ export default class Game extends Group {
     const i = this.mans.indexOf(man);
     if (i >= 0) this.mans.splice(i, 1);
     this.removeChild(man);
+    if (man.lifeBar) {
+      this.removeChild(man.lifeBar);
+      man.lifeBar = null;
+    }
   }
 
   /** 安全播放音效（走引擎 Sound，兜住自动播放拦截） */
@@ -197,9 +214,11 @@ export default class Game extends Group {
       return;
     }
 
-    // 玩家推进
+    // 玩家推进 + 刷新血条比例
     for (let i = this.mans.length - 1; i >= 0; i--) {
-      this.mans[i].step(controller, dt);
+      const man = this.mans[i];
+      man.step(controller, dt);
+      man.lifeBar?.setRatio(man.life / LIFE_MAX);
     }
 
     // 过关判定：存活达到目标帧数
