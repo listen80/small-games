@@ -2,7 +2,7 @@
 export * from './Node/Ease.js';
 export * from './Node/Rect.js';
 export { Node, Group } from './Node/Base.js';
-export { Spirit, Animation, drawRotatedImage } from './Node/Sprite.js';
+export { Spirit, Animation } from './Node/Sprite.js';
 export { Text } from './Node/Text.js';
 export { Color } from './Node/Color.js';
 export { Move } from './Node/Move.js';

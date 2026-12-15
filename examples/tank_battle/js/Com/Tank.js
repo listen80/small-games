@@ -1,17 +1,17 @@
 import { BOX_SIZE, BULLET_SIZE } from "Data/size.js";
-import { Spirit, Move, Node, drawRotatedImage, faceAngleDeg } from "Engine";
+import { Spirit, Animation } from "Engine";
 
-export class Tank extends Move {
+export class Tank extends Spirit {
   /**
    * @param {number} x 格子坐标
    * @param {number} y 格子坐标
    * @param {Image} img 车体贴图
-   * @param {string} baseFace 贴图原始朝向（标准方向名 up/right/down/left），用于换算旋转角
+   * @param {string} baseFace 贴图原始朝向（标准方向名 up/right/down/left）
    */
   constructor(x, y, img, baseFace = "up") {
-    super({ x, y, w: 2, h: 2 });
-    this.img = img || null;
+    super({ x, y, w: 2, h: 2 }, img);
     this.baseFace = baseFace;
+    this.face = this.key = null;
   }
 
   openFire() {
@@ -29,25 +29,18 @@ export class Tank extends Move {
     return "up";
   }
 
-  /** 按朝向围绕车体中心旋转贴图，使车头与实际朝向对齐 */
-  drawTank(ctx) {
-    if (!this.visible || !this.img) return;
-    const bs = Node.boxSize;
-    const size = this.w * bs;
-    const cx = this.x * bs + size / 2;
-    const cy = this.y * bs + size / 2;
-    const deg = faceAngleDeg(this._stdDir(), this.baseFace);
-    drawRotatedImage(ctx, this.img, cx, cy, size, size, (deg * Math.PI) / 180);
+  /** 把朝向同步到精灵旋转角（节点参数，不涉及 ctx） */
+  _syncFace() {
+    this.setFace(this._stdDir(), this.baseFace);
   }
 }
 
-export class Bullet extends Move {
+export class Bullet extends Spirit {
   constructor(props) {
     // 节点坐标统一为「格子」；车体占 2 格，子弹贴图尺寸按格子换算
     const TANK_CELL = 2;
     const bulletCell = BULLET_SIZE / BOX_SIZE;
-    super({ x: props.x, y: props.y, w: bulletCell, h: bulletCell });
-    this.img = props.img.bullet;
+    super({ x: props.x, y: props.y, w: bulletCell, h: bulletCell }, props.img.bullet);
     // 速度：每帧移动的格子数（沿用原版 baseSpeed*4 的相对倍率）
     this.baseSpeed = (props.baseSpeed * 4) / BOX_SIZE;
     this.canBeDestoried = true;
@@ -98,55 +91,24 @@ export class Bullet extends Move {
   step() {
     this.move();
   }
-
-  draw(ctx) {
-    if (!this.visible || !this.img) return;
-    const bs = Node.boxSize;
-    ctx.drawImage(this.img, this.x * bs, this.y * bs, this.w * bs, this.h * bs);
-  }
 }
 
-export class Boom extends Spirit {
+export class Boom extends Animation {
   constructor(props) {
-    const destoryProps = props.destoryProps;
-    const cell = destoryProps.size / BOX_SIZE;
+    const d = props.destoryProps;
+    const cell = d.size / BOX_SIZE;
     super({
       x: props.x + (props.w - cell) / 2,
       y: props.y + (props.h - cell) / 2,
       w: cell,
       h: cell,
-    }, destoryProps.img);
-    this.tick = 0;
-    this.frame = 0;
-    this.frames = destoryProps.frames;
-    this.interval = destoryProps.interval;
-  }
-
-  step() {
-    this.tick++;
-    if (this.tick % this.interval === 0) {
-      this.frame++;
-      if (this.frame >= this.frames.length) {
-        this.remove();
-      }
-    }
-  }
-
-  draw(ctx) {
-    if (!this.visible || !this.img) return;
-    const frameIndex = Math.min(this.frame, this.frames.length - 1);
-    const bs = Node.boxSize;
-    const fw = this.w * bs;
-    ctx.drawImage(
-      this.img,
-      this.frames[frameIndex] * fw,
-      0,
-      fw,
-      this.h * bs,
-      this.x * bs,
-      this.y * bs,
-      fw,
-      this.h * bs
-    );
+    }, d.img, {
+      frameW: 66,
+      frameH: 66,
+      frames: d.frames,
+      fps: 60,
+      loop: false,
+      onComplete: () => this.remove(),
+    });
   }
 }

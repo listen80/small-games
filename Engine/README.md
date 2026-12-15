@@ -6,9 +6,9 @@
 
 | 节点 | 来源文件 | 用途 | 关键参数 |
 | --- | --- | --- | --- |
-| `Sprite` / `Animation` | Node/Sprite.js | 静态贴图 / 帧动画图集；`Spirit.angle`（弧度）非 0 时绕节点中心旋转 | `img`、`angle`、`frameW/frameH/frames/fps/loop` |
-| `drawRotatedImage` | Node/Sprite.js | 通用渲染辅助：围绕中心点绘制旋转贴图 | `ctx/img/cx/cy/w/h/angle(弧度)` |
-| `faceAngleDeg` / `DIR_ANGLE` | Support/Utils.js | 朝向名 → 旋转角（度，0~360），按基准朝向换算 | `faceAngleDeg(dir, base='up')` |
+| `Spirit` | Node/Sprite.js | 静态贴图节点；参数化旋转/透明度/图集切片，游戏只设属性不碰 ctx | `img`、`angle`(弧度)、`opacity`、`sx/sy/sw/sh`、`setFace(dir,base)` |
+| `Animation` | Node/Sprite.js | 帧动画图集节点；`loop=false` 播完触发 `onComplete` | `frameW/frameH/frames/fps/loop/onComplete` |
+| `faceAngleDeg` / `DIR_ANGLE` | Support/Utils.js | 朝向名 → 旋转角（度，0~360），按基准朝向换算（引擎内部使用） | `faceAngleDeg(dir, base='up')` |
 | `Text` | Node/Text.js | 文本 | `size/color/align/baseline/font/bold` |
 | `Color` | Node/Color.js | 纯色或渐变填充矩形 | 颜色字符串，或 `{type,from,to,stops}` 渐变 |
 | `Circle` | Node/Shapes.js | 填充圆 | `fill`、`radius`（格） |
@@ -37,8 +37,9 @@
 | gomoku 棋子 `arc/fill`、选中 `arc/stroke` | 填充圆 / 描边圆 | `Circle` / `OutlineCircle` | ⏳ 未接入引擎 |
 | chess 棋盘格 `fillRect` 交替底色 | 棋盘格 | `Grid`(altFill) | ⏳ 未接入引擎 |
 | chess 选中圈 `arc/stroke` | 描边圆 | `OutlineCircle` | ⏳ 未接入引擎 |
-| tank_battle `drawImage` 坦克/块/爆炸 | 精灵贴图 | `Sprite` / `Animation` | ✅ 已由引擎 Sprite 体系承载 |
-| tank_battle 坦克按朝向 `translate+rotate` 旋转贴图 | 旋转精灵 | `Spirit.angle` / `drawRotatedImage` + `faceAngleDeg` | ✅ 旋转绘制已上移引擎，游戏侧只设朝向 |
+| tank_battle 坦克/子弹/爆炸 `drawImage` | 精灵贴图 / 帧动画 | `Spirit` / `Animation` | ✅ 已节点化，游戏只设 `img/angle/frames` 等参数 |
+| tank_battle 坦克按朝向旋转贴图 | 旋转精灵 | `Spirit.setFace(dir, baseFace)` → `angle` | ✅ 游戏只调 `setFace`，旋转与 ctx 操作全在引擎内 |
+| man_down 人物/平台 `drawImage` 切片 + `globalAlpha` | 切片贴图 / 透明度 | `Spirit.sx/sy/sw/sh`、`opacity` | ⏳ 节点参数已备，待按坐标系迁移（见下） |
 
 ## 三、离屏画布说明（tetris）
 

@@ -18,10 +18,12 @@ export class Enemy extends Tank {
     this.isMy = false;
     this.fire = false;
     this.cold = 0;
+    this._syncFace();
   }
 
   changeDirection() {
     this.face = this.key = pick(this.randomKeys);
+    this._syncFace();
   }
 
   step() {
@@ -70,9 +72,5 @@ export class Enemy extends Tank {
     } else {
       this.rect(dist);
     }
-  }
-
-  draw(ctx) {
-    this.drawTank(ctx);
   }
 }

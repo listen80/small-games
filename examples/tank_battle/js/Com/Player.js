@@ -12,6 +12,7 @@ export class Player extends Tank {
     this.isMy = true;
     this.canMove = true;
     this.canFire = true;
+    this._syncFace();
   }
 
   calcFire() {
@@ -46,6 +47,7 @@ export class Player extends Tank {
     }
 
     if (!dx && !dy) return;
+    this._syncFace();
 
     // 本帧位移（格），dt 为毫秒
     const stepLen = (this.speed * dt) / 1000;
@@ -59,9 +61,5 @@ export class Player extends Tank {
   step(controller, dt) {
     this.calcMove(dt);
     this.calcFire();
-  }
-
-  draw(ctx) {
-    this.drawTank(ctx);
   }
 }
