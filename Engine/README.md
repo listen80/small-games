@@ -46,6 +46,11 @@
 | man_down 人物/普通/移动/碎裂砖 `drawImage` 切片 + `globalAlpha` | 切片贴图 / 透明度 | `Spirit.sx/sy/sw/sh`、`opacity` | ✅ 已节点化，游戏只设切片与透明度 |
 | man_down 血条 `strokeRect` 外框 + `fillRect` 按比例填充 | 进度条 | `ProgressBar` | ✅ 场景层持有固定顶部血条，`setRatio(life/MAX)` |
 | man_down 翻转砖 4 状态帧（帧高 23/32/43 动态变化） | 可变高帧直绘 | 暂保留业务 `draw(ctx)` | ⏳ 固定矩形 Spirit 模型暂不覆盖动态高帧 |
+| tetris 落定块 / 当前块 / 预览块手写 `fillRect` | 矩形方块 | `Box`（static / down / show 三层图层 + 节点池复用） | ✅ 已节点化，场景只把模型格坐标同步到 `Box.fill` |
+| tetris 手写 `fillText`（标题 / 预览标题 / 得分 / 提示） | 文本 | `Text` | ✅ 场景持有固定 `Text` 节点，`val()` 刷新文案 |
+| tetris 棋盘底 / 背景 / 分隔线手写 `fillRect` + `lineTo` | 底色矩形 / 线段 | `Color` / `Box` / `Line` | ✅ 已节点化，几何由 config 常量推导 |
+| tetris 手写 `Math.random` 生成形状类型与 HSL 配色 | 随机 | `Utils.randInt` / `randFloat` | ✅ 模型从引擎工具取随机，游戏侧不再自写随机 |
+| tetris 自绑 `keydown`/`touch` + `setInterval` 下落 + 离屏画布 `drawImage` 回贴 | 输入 / 计时 / 贴图 | `controller` 边沿输入 + 引擎 `step(dt)` 累加 + 节点渲染 | ✅ 场景读 `controller.pressed` 映射动作，下落走帧 dt，无自绑事件与离屏 canvas |
 
 ## 四、手写 ctx 的通用约定（仍需直绘时）
 
